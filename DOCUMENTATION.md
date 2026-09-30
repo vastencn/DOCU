@@ -20,7 +20,9 @@ E:\DOCU\
 ├── verify_milestone.py      # Automated verification runner (v0.01)
 ├── verify_milestone_v02.py  # Automated verification runner (v0.02)
 ├── verify_milestone_v04.py  # Automated verification runner (v0.04)
+├── verify_milestone_v05.py  # Automated verification runner (v0.05)
 ├── main.py                  # Application entry point
+├── run.bat                  # One-click Windows batch launcher
 ├── package.json             # Workspace metadata and configuration
 ├── backups/                 # Validated ZIP archives generated per milestone (ignored by git)
 ├── Reports/                 # Generated aggregate documentation text reports (ignored by git)
@@ -31,7 +33,9 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.03/
 │   │   └── operational_log.txt
-│   └── v0.04/
+│   ├── v0.04/
+│   │   └── operational_log.txt
+│   └── v0.05/
 │       └── operational_log.txt
 └── src/
     ├── ui/

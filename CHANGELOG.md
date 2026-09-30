@@ -2,6 +2,19 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.05] - 2026-09-30
+
+### Added
+- **One-Click Batch Launcher (`run.bat`)**:
+  - Created double-clickable Windows batch launcher `run.bat`.
+  - Automatically resolves project directory (`%~dp0`), performs pre-flight Python PATH verification, and launches `python main.py`.
+  - Configured error trapping with console pause to ensure any runtime errors remain readable.
+- **Backup Extension Support**:
+  - Added `.bat` to `ALLOWED_EXTS` in `docu_backup.py`.
+- **Testing & Documentation**:
+  - Created `verify_milestone_v05.py` and output operational log to `results/v0.05/operational_log.txt`.
+  - Updated `README.md` and `DOCUMENTATION.md`.
+
 ## [v0.04] - 2026-09-30
 
 ### Added

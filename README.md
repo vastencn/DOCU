@@ -34,6 +34,7 @@ E:\DOCU\
 ├── pyproject.toml           # Project build and package configuration
 ├── package.json             # Workspace configuration
 ├── main.py                  # Desktop application entry point
+├── run.bat                  # One-click Windows launcher batch script
 ├── backups/                 # Validated ZIP archives (ignored by git)
 ├── Reports/                 # Generated aggregate text reports (ignored by git)
 ├── results/                 # Verification logs and proof outputs (ignored by git)
@@ -72,6 +73,8 @@ pip install -r requirements.txt
 ## Usage
 
 ### Launch the Desktop Application
+- **Double-Click:** Simply double-click `run.bat` in File Explorer.
+- **Terminal:**
 ```bash
 python main.py
 ```
