@@ -44,11 +44,13 @@ def generate_tree_map(root_dir: str, rel_paths: List[str]) -> str:
 def collect_files_for_aggregation(
     target_dir: str,
     file_type: str = "All",
-    custom_ext: Optional[str] = None
+    custom_ext: Optional[str] = None,
+    recursive: bool = True
 ) -> List[Dict[str, Any]]:
     """
     Scans target_dir and collects files matching the requested file_type.
     Supported file_types: 'JS', 'JSON', 'All', or custom extension.
+    If recursive is False, only immediate files in target_dir are collected.
     """
     if not os.path.exists(target_dir) or not os.path.isdir(target_dir):
         return []
@@ -56,7 +58,7 @@ def collect_files_for_aggregation(
     exclude_dirs = {".git", "__pycache__", "node_modules", ".idea", ".vscode", "backups", "results", "Reports"}
     
     file_type_upper = file_type.strip().upper()
-    valid_exts = set()
+    valid_exts = None
     
     if file_type_upper == "JS":
         valid_exts = {".js", ".mjs", ".cjs", ".jsx"}
@@ -71,27 +73,50 @@ def collect_files_for_aggregation(
         valid_exts = {ext}
 
     matched_files = []
-    for root, dirs, files in os.walk(target_dir):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for file in files:
-            ext = os.path.splitext(file)[1].lower()
-            if valid_exts is not None and ext not in valid_exts:
-                continue
 
-            full_path = os.path.join(root, file)
-            rel_path = os.path.relpath(full_path, target_dir)
-            try:
-                size = os.path.getsize(full_path)
-            except OSError:
-                size = 0
+    if recursive:
+        for root, dirs, files in os.walk(target_dir):
+            dirs[:] = [d for d in dirs if d not in exclude_dirs]
+            for file in files:
+                ext = os.path.splitext(file)[1].lower()
+                if valid_exts is not None and ext not in valid_exts:
+                    continue
 
-            matched_files.append({
-                "name": file,
-                "rel_path": rel_path,
-                "full_path": full_path,
-                "ext": ext,
-                "size": size
-            })
+                full_path = os.path.join(root, file)
+                rel_path = os.path.relpath(full_path, target_dir)
+                try:
+                    size = os.path.getsize(full_path)
+                except OSError:
+                    size = 0
+
+                matched_files.append({
+                    "name": file,
+                    "rel_path": rel_path,
+                    "full_path": full_path,
+                    "ext": ext,
+                    "size": size
+                })
+    else:
+        try:
+            with os.scandir(target_dir) as entries:
+                for entry in entries:
+                    if entry.is_file():
+                        ext = os.path.splitext(entry.name)[1].lower()
+                        if valid_exts is not None and ext not in valid_exts:
+                            continue
+                        try:
+                            size = entry.stat().st_size
+                        except OSError:
+                            size = 0
+                        matched_files.append({
+                            "name": entry.name,
+                            "rel_path": entry.name,
+                            "full_path": entry.path,
+                            "ext": ext,
+                            "size": size
+                        })
+        except OSError:
+            pass
 
     matched_files.sort(key=lambda x: x["rel_path"].lower())
     return matched_files
@@ -100,16 +125,26 @@ def create_aggregate_file(
     target_dir: str,
     file_type: str = "All",
     custom_ext: Optional[str] = None,
-    output_dir: str = r"E:\DOCU\Reports"
+    output_dir: str = r"E:\DOCU\Reports",
+    selected_files: Optional[List[Dict[str, Any]]] = None,
+    recursive: bool = True
 ) -> Dict[str, Any]:
     """
-    Gathers all files from target_dir matching file_type, and aggregates them
-    into a single structured text file in output_dir.
+    Gathers files from target_dir (or uses pre-selected selected_files) and
+    aggregates them into a single structured text file in output_dir.
     """
     target_dir = os.path.abspath(target_dir)
     os.makedirs(output_dir, exist_ok=True)
 
-    files = collect_files_for_aggregation(target_dir, file_type=file_type, custom_ext=custom_ext)
+    if selected_files is not None:
+        files = selected_files
+    else:
+        files = collect_files_for_aggregation(
+            target_dir, 
+            file_type=file_type, 
+            custom_ext=custom_ext, 
+            recursive=recursive
+        )
     
     folder_name = os.path.basename(target_dir) or "root"
     safe_type = file_type.upper().replace("*", "").replace(".", "").strip()
@@ -129,6 +164,7 @@ def create_aggregate_file(
         out.write(f"Generated At: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
         out.write(f"Target Directory: {target_dir}\n")
         out.write(f"File Type Selection: {file_type}\n")
+        out.write(f"Recursive Mode: {'Enabled' if recursive else 'Disabled (Top-level only)'}\n")
         out.write(f"Total Files Aggregated: {len(files)}\n")
         out.write("=" * 80 + "\n\n")
 

@@ -3,7 +3,7 @@
 This document maps the structure, architecture, and responsibilities of the files in the `DOCU` documentation and workspace system.
 
 ## Project Overview
-DOCU is a lightweight, modern, code-driven documentation tool and file browser built on Python 3 and CustomTkinter. It provides a Windows 11 native aesthetic, folder browsing, dynamic file checklist management, instant file inspection/previewing, and multi-file code aggregation reports.
+DOCU is a lightweight, modern, code-driven documentation tool and file browser built on Python 3 and CustomTkinter. It provides a Windows 11 native aesthetic, folder browsing, dynamic file checklist management, instant file inspection/previewing, and multi-file code aggregation reports with selective inclusion and recursive exploration.
 
 ## Directory Structure
 
@@ -19,6 +19,7 @@ E:\DOCU\
 ├── docu_backup.py           # Verification and backup automation script
 ├── verify_milestone.py      # Automated verification runner (v0.01)
 ├── verify_milestone_v02.py  # Automated verification runner (v0.02)
+├── verify_milestone_v04.py  # Automated verification runner (v0.04)
 ├── main.py                  # Application entry point
 ├── package.json             # Workspace metadata and configuration
 ├── backups/                 # Validated ZIP archives generated per milestone (ignored by git)
@@ -28,17 +29,19 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.02/
 │   │   └── operational_log.txt
-│   └── v0.03/
+│   ├── v0.03/
+│   │   └── operational_log.txt
+│   └── v0.04/
 │       └── operational_log.txt
 └── src/
     ├── ui/
     │   ├── __init__.py      # UI package initializer
     │   ├── app.py           # CustomTkinter modern UI implementation (FileBrowserApp)
-    │   └── aggregate_modal.py # Modal dialog for selecting file types and generating reports
+    │   └── aggregate_modal.py # Full-featured aggregate modal dialog (interactive checklist & folder switcher)
     └── utils/
         ├── __init__.py      # Utilities package initializer
         ├── file_scanner.py  # File system scanner, metadata extractor, and file preview loader
-        └── aggregator.py    # Recursive aggregation engine with tree mapping & line numbering
+        └── aggregator.py    # Recursive aggregation engine with tree mapping, selective filtering & line numbering
 ```
 
 ## Module Responsibilities
@@ -66,20 +69,21 @@ E:\DOCU\
   - Real-time tally of selected files versus total scanned files.
 
 ### `src/ui/aggregate_modal.py` (`AggregateModal`)
-- Modal dialog triggered by clicking "Create Aggregate".
-- Presents file type selection options:
-  - `All`: Scans and aggregates all non-ignored project files.
-  - `JS`: Targets JavaScript files (`.js`, `.mjs`, `.cjs`, `.jsx`).
-  - `JSON`: Targets JSON data files (`.json`).
-  - `Custom`: Allows specifying custom extensions (e.g. `.py`, `.md`).
-- Executes the aggregation process, displays status, and provides a direct shortcut to open the `Reports` folder.
+- Comprehensive modal interface dedicated to preparing and generating aggregate reports:
+  - **In-Dialog Folder Browser:** Displays the active folder and allows browsing/switching to a different target folder directly within the modal.
+  - **Include Recursive Toggle:** Controls recursive scanning (checked by default). Changing the toggle automatically refreshes the candidate list.
+  - **File Type Filter:** Radio selector for `All`, `JS`, `JSON`, and `Custom` extension filtering.
+  - **Left-Hand File Checklist:** Automatically populates all candidate files with individual checkboxes (all checked by default). Allows selective deselecting ("not this one, not this one") before final report creation.
+  - **Batch Selection Controls:** `All`, `None`, and `Invert` selection shortcuts.
+  - **Right-Hand Preview & Projected Tree Map:** Dynamically renders the projected hierarchical tree map and preview for clicked files.
+  - **Status & Output Controls:** Direct "Create Aggregate" trigger with dynamic file count badge and one-click "Open Reports" button.
 
 ### `src/utils/aggregator.py`
 - **`generate_tree_map()`**: Converts a list of relative file paths into a clean ASCII tree representation at the top of the aggregate report.
-- **`collect_files_for_aggregation()`**: Recursively traverses the target directory, filtering by file extension while safely excluding build, cache, and version-control artifacts.
-- **`create_aggregate_file()`**: Compiles all target files into a single unified report formatted with:
-  - Header report metadata.
-  - Hierarchical tree map.
+- **`collect_files_for_aggregation()`**: Scans directories with support for recursive or top-level scanning (`recursive: bool`), filtering by extension and ignoring cache/build artifacts.
+- **`create_aggregate_file()`**: Compiles all target or pre-selected files (`selected_files: List[Dict]`) into a single unified report formatted with:
+  - Header report metadata and recursion status.
+  - Hierarchical tree map reflecting included files.
   - File comment headers (`// FILE:`, `// PATH:`, `// FULL PATH:`).
   - Explicit line numbering on every line in `<line_number>::<line_content>` format.
   - Automatically saved to `E:\DOCU\Reports\`.

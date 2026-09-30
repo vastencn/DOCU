@@ -2,6 +2,29 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.04] - 2026-09-30
+
+### Added
+- **Interactive In-Dialog Folder Browser for Aggregate Modal**:
+  - Direct folder path entry and native `Browse...` dialog inside `AggregateModal`.
+  - Dynamically updates target directory and refreshes candidate files in real-time.
+- **Include Recursive Option**:
+  - Added "Include Recursive" checkbox toggle, checked by default (`True`).
+  - Automatically switches between deep recursive tree scanning and top-level directory scanning.
+- **Dynamic Candidate Checklist & Selective Exclusion**:
+  - Left-hand `CTkScrollableFrame` dynamically populates all matching candidate files with checkboxes.
+  - Automatically checks all files by default upon scanning or option toggles.
+  - Allows individual file exclusion ("not this one, not this one") so users can selectively omit specific files at the final step.
+  - Added batch toggle buttons: `All`, `None`, and `Invert`.
+  - Added live selection counters: `X / Y selected` and dynamic button labels.
+- **Live Projected Tree Map & File Preview**:
+  - Right-hand preview panel displays projected ASCII tree map representing only currently selected files.
+  - Allows clicking individual files in the checklist to inspect their contents and size badges.
+- **Selective Output Aggregation**:
+  - Updated `create_aggregate_file()` to accept explicit `selected_files` lists, ensuring excluded files are omitted from both the ASCII tree map and content body.
+- **Testing & Verification**:
+  - Created `verify_milestone_v04.py` and generated proof logs in `results/v0.04/operational_log.txt`.
+
 ## [v0.03] - 2026-09-30
 
 ### Changed
