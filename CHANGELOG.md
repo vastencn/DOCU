@@ -2,6 +2,18 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.07] - 2026-09-30
+
+### Added & Enhanced
+- **Live In-Place "Regenerate" Workflow**:
+  - Replaced the static "Success" button state in `AggregateModal` with an active, clickable `🔄 Regenerate` button.
+  - Clicking `Regenerate` immediately performs a fresh disk scan of the target folder to pick up any code modifications, additions, or deletions made in external editors without closing and reopening the modal.
+  - Automatically preserves user-configured file exclusions across regenerations.
+  - Automatically rebuilds the aggregate report and updates the complete preview text box and status with exact generation timestamps.
+- **Testing & Verification**:
+  - Created `verify_milestone_v07.py` testing initial button state, post-aggregation transformation to `🔄 Regenerate`, and live disk rescan upon file changes.
+  - Recorded operational log to `results/v0.07/operational_log.txt`.
+
 ## [v0.06] - 2026-09-30
 
 ### Fixed & Enhanced

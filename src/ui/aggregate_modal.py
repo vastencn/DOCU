@@ -1,4 +1,5 @@
 import os
+import datetime
 import subprocess
 import customtkinter as ctk
 from tkinter import filedialog
@@ -21,6 +22,7 @@ class AggregateModal(ctk.CTkToplevel):
         self.scanned_candidates: List[Dict[str, Any]] = []
         self.checkbox_vars: Dict[str, ctk.BooleanVar] = {}
         self.active_preview_path: str = ""
+        self.has_aggregated: bool = False
 
         # Window settings
         self.title("DOCU — Create Folder Aggregate")
@@ -306,6 +308,13 @@ class AggregateModal(ctk.CTkToplevel):
             btn_inspect.pack(side="right", padx=(4, 0))
 
         total = len(self.scanned_candidates)
+        self.has_aggregated = False
+        self.btn_create.configure(
+            state="normal",
+            text=f"Create Aggregate ({total})",
+            fg_color="#28a745",
+            hover_color="#218838"
+        )
         self._update_selection_counter(total, total)
         self.lbl_status.configure(
             text=f"Found {total} files (Recursive: {'Yes' if is_recursive else 'No'}). All checked.",
@@ -323,7 +332,10 @@ class AggregateModal(ctk.CTkToplevel):
 
     def _update_selection_counter(self, selected: int, total: int):
         self.lbl_checklist_title.configure(text=f"Candidate Files ({selected}/{total} selected)")
-        self.btn_create.configure(text=f"Create Aggregate ({selected})")
+        if self.has_aggregated:
+            self.btn_create.configure(text=f"🔄 Regenerate ({selected})")
+        else:
+            self.btn_create.configure(text=f"Create Aggregate ({selected})")
 
     def _inspect_file(self, full_path: str, item: Dict[str, Any]):
         """Previews single clicked file."""
@@ -386,6 +398,55 @@ class AggregateModal(ctk.CTkToplevel):
         self._on_item_toggled()
 
     def _execute_aggregation(self):
+        # If already aggregated once, do a fresh scan from disk first while preserving any exclusions
+        if self.has_aggregated:
+            excluded_paths = {path for path, var in self.checkbox_vars.items() if not var.get()}
+            sel_type = self.type_var.get()
+            custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
+            is_recursive = self.var_recursive.get()
+
+            self.scanned_candidates = collect_files_for_aggregation(
+                target_dir=self.target_dir,
+                file_type=sel_type,
+                custom_ext=custom_ext,
+                recursive=is_recursive
+            )
+
+            # Rebuild candidate checklist with latest disk contents and preserved exclusions
+            for w in self.file_scroll_frame.winfo_children():
+                w.destroy()
+            self.checkbox_vars.clear()
+
+            for item in self.scanned_candidates:
+                full_path = item["full_path"]
+                is_checked = (full_path not in excluded_paths)
+                var = ctk.BooleanVar(value=is_checked)
+                self.checkbox_vars[full_path] = var
+
+                item_frame = ctk.CTkFrame(self.file_scroll_frame, fg_color="transparent")
+                item_frame.pack(fill="x", pady=2, padx=4)
+
+                chk = ctk.CTkCheckBox(
+                    item_frame,
+                    text=item["rel_path"],
+                    variable=var,
+                    command=self._on_item_toggled,
+                    font=ctk.CTkFont(size=11)
+                )
+                chk.pack(side="left", fill="x", expand=True)
+
+                btn_inspect = ctk.CTkButton(
+                    item_frame,
+                    text=f"{item['size'] / 1024:.1f} KB" if item['size'] >= 1024 else f"{item['size']} B",
+                    width=65,
+                    height=20,
+                    font=ctk.CTkFont(size=10),
+                    fg_color="gray25",
+                    hover_color="gray35",
+                    command=lambda p=full_path, it=item: self._inspect_file(p, it)
+                )
+                btn_inspect.pack(side="right", padx=(4, 0))
+
         selected_items = [
             it for it in self.scanned_candidates
             if self.checkbox_vars.get(it["full_path"]) and self.checkbox_vars[it["full_path"]].get()
@@ -395,8 +456,9 @@ class AggregateModal(ctk.CTkToplevel):
             self.lbl_status.configure(text="No files selected! Please check at least one file.", text_color="yellow")
             return
 
-        self.btn_create.configure(state="disabled", text="Aggregating...")
-        self.lbl_status.configure(text="Generating aggregate file...", text_color="cyan")
+        action_label = "Regenerating..." if self.has_aggregated else "Aggregating..."
+        self.btn_create.configure(state="disabled", text=action_label)
+        self.lbl_status.configure(text="Scanning disk and generating aggregate file...", text_color="cyan")
         self.update()
 
         try:
@@ -410,9 +472,18 @@ class AggregateModal(ctk.CTkToplevel):
             )
 
             created_path = result["output_path"]
-            msg = f"Done! Created {result['output_filename']} ({result['total_files']} files, {result['total_lines']} lines)"
+            self.has_aggregated = True
+            timestamp_str = datetime.datetime.now().strftime("%H:%M:%S")
+            msg = f"Done ({timestamp_str})! Created {result['output_filename']} ({result['total_files']} files, {result['total_lines']} lines)"
             self.lbl_status.configure(text=msg, text_color="#4cd137")
-            self.btn_create.configure(state="normal", text=f"Success ({result['total_files']} files)")
+
+            # Transform button into Regenerate button so user can click to fresh-scan and re-generate
+            self.btn_create.configure(
+                state="normal", 
+                text=f"🔄 Regenerate ({result['total_files']})",
+                fg_color="#1f6aa5",
+                hover_color="#144870"
+            )
             self.btn_open_folder.pack(side="left", padx=12, pady=8)
 
             # Preview the complete generated aggregate report (ALL lines loaded!)
@@ -426,7 +497,12 @@ class AggregateModal(ctk.CTkToplevel):
 
         except Exception as e:
             self.lbl_status.configure(text=f"Error: {e}", text_color="red")
-            self.btn_create.configure(state="normal", text="Create Aggregate")
+            self.btn_create.configure(
+                state="normal", 
+                text="🔄 Regenerate" if self.has_aggregated else "Create Aggregate",
+                fg_color="#1f6aa5" if self.has_aggregated else "#28a745",
+                hover_color="#144870" if self.has_aggregated else "#218838"
+            )
 
     def _open_reports_folder(self):
         if os.path.exists(self.output_dir):
