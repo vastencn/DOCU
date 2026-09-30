@@ -398,54 +398,55 @@ class AggregateModal(ctk.CTkToplevel):
         self._on_item_toggled()
 
     def _execute_aggregation(self):
-        # If already aggregated once, do a fresh scan from disk first while preserving any exclusions
-        if self.has_aggregated:
-            excluded_paths = {path for path, var in self.checkbox_vars.items() if not var.get()}
-            sel_type = self.type_var.get()
-            custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
-            is_recursive = self.var_recursive.get()
+        # Capture any explicit file exclusions the user has made so far
+        excluded_paths = {path for path, var in self.checkbox_vars.items() if not var.get()}
+        
+        # Always perform a fresh, un-cached directory scan from disk
+        sel_type = self.type_var.get()
+        custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
+        is_recursive = self.var_recursive.get()
 
-            self.scanned_candidates = collect_files_for_aggregation(
-                target_dir=self.target_dir,
-                file_type=sel_type,
-                custom_ext=custom_ext,
-                recursive=is_recursive
+        self.scanned_candidates = collect_files_for_aggregation(
+            target_dir=self.target_dir,
+            file_type=sel_type,
+            custom_ext=custom_ext,
+            recursive=is_recursive
+        )
+
+        # Rebuild candidate checklist with latest disk contents and preserved exclusions
+        for w in self.file_scroll_frame.winfo_children():
+            w.destroy()
+        self.checkbox_vars.clear()
+
+        for item in self.scanned_candidates:
+            full_path = item["full_path"]
+            is_checked = (full_path not in excluded_paths)
+            var = ctk.BooleanVar(value=is_checked)
+            self.checkbox_vars[full_path] = var
+
+            item_frame = ctk.CTkFrame(self.file_scroll_frame, fg_color="transparent")
+            item_frame.pack(fill="x", pady=2, padx=4)
+
+            chk = ctk.CTkCheckBox(
+                item_frame,
+                text=item["rel_path"],
+                variable=var,
+                command=self._on_item_toggled,
+                font=ctk.CTkFont(size=11)
             )
+            chk.pack(side="left", fill="x", expand=True)
 
-            # Rebuild candidate checklist with latest disk contents and preserved exclusions
-            for w in self.file_scroll_frame.winfo_children():
-                w.destroy()
-            self.checkbox_vars.clear()
-
-            for item in self.scanned_candidates:
-                full_path = item["full_path"]
-                is_checked = (full_path not in excluded_paths)
-                var = ctk.BooleanVar(value=is_checked)
-                self.checkbox_vars[full_path] = var
-
-                item_frame = ctk.CTkFrame(self.file_scroll_frame, fg_color="transparent")
-                item_frame.pack(fill="x", pady=2, padx=4)
-
-                chk = ctk.CTkCheckBox(
-                    item_frame,
-                    text=item["rel_path"],
-                    variable=var,
-                    command=self._on_item_toggled,
-                    font=ctk.CTkFont(size=11)
-                )
-                chk.pack(side="left", fill="x", expand=True)
-
-                btn_inspect = ctk.CTkButton(
-                    item_frame,
-                    text=f"{item['size'] / 1024:.1f} KB" if item['size'] >= 1024 else f"{item['size']} B",
-                    width=65,
-                    height=20,
-                    font=ctk.CTkFont(size=10),
-                    fg_color="gray25",
-                    hover_color="gray35",
-                    command=lambda p=full_path, it=item: self._inspect_file(p, it)
-                )
-                btn_inspect.pack(side="right", padx=(4, 0))
+            btn_inspect = ctk.CTkButton(
+                item_frame,
+                text=f"{item['size'] / 1024:.1f} KB" if item['size'] >= 1024 else f"{item['size']} B",
+                width=65,
+                height=20,
+                font=ctk.CTkFont(size=10),
+                fg_color="gray25",
+                hover_color="gray35",
+                command=lambda p=full_path, it=item: self._inspect_file(p, it)
+            )
+            btn_inspect.pack(side="right", padx=(4, 0))
 
         selected_items = [
             it for it in self.scanned_candidates

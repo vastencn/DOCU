@@ -2,6 +2,18 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.08] - 2026-09-30
+
+### Fixed & Verified
+- **Unconditional Real-Time Disk Scanning & Zero-Cache Guarantee**:
+  - Addressed user inquiry regarding RAM caching vs. live file reads during aggregation and regeneration.
+  - Confirmed architectural design: file content is never cached in RAM; `create_aggregate_file()` in `src/utils/aggregator.py` reads every file stream directly from the filesystem via `with open(full_path, "r", encoding="utf-8")`.
+  - Refactored `AggregateModal._execute_aggregation()` in `src/ui/aggregate_modal.py` to make the file rescan unconditional, ensuring candidate listings, file sizes on disk, and file contents are refreshed directly from the filesystem on every aggregation and regeneration cycle.
+  - Preserved user-configured file exclusions across regenerations while picking up newly modified or created files.
+- **Verification Protocol**:
+  - Created `verify_milestone_v08.py` providing a 4-cycle verification test: initial write, disk mutation 1 (asserting immediate preview update and absence of stale data), disk mutation 2 (asserting second fresh update), and dynamic file addition (verifying real-time discovery of newly created files without dialog restart).
+  - Executed verification suite and saved operational log to `results/v0.08/operational_log.txt`.
+
 ## [v0.07] - 2026-09-30
 
 ### Added & Enhanced

@@ -107,3 +107,17 @@ E:\DOCU\
 - Validates source files against size limits and allowed extensions.
 - Creates timestamped ZIP archives in `backups/`.
 - Verifies archive integrity with `testzip()` and checks for blacklisted directories.
+
+## Cache-Free Aggregation Architecture
+The DOCU aggregation engine maintains zero in-memory caching of file contents:
+- `create_aggregate_file()` in `src/utils/aggregator.py` opens and reads target files directly from the Windows filesystem stream (`with open(full_path, "r", encoding="utf-8", errors="replace") as src:`).
+- `AggregateModal._execute_aggregation()` in `src/ui/aggregate_modal.py` invokes an unconditional filesystem rescan (`collect_files_for_aggregation()`) on every run.
+- Clicking `🔄 Regenerate` immediately re-reads modified files and newly created files on disk, updates file sizes, and writes a fresh aggregate report to `Reports/`, completely free of stale RAM caching.
+
+## Verification Protocol
+All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v08.py`: Validates 4-cycle real-time disk mutation and cache-free regeneration (`results/v0.08/operational_log.txt`).
+- `verify_milestone_v07.py`: Validates live in-place `🔄 Regenerate` button transformation and disk rescan (`results/v0.07/operational_log.txt`).
+- `verify_milestone_v06.py`: Validates complete file loading without truncation and clipboard copying (`results/v0.06/operational_log.txt`).
+- `verify_milestone_v05.py`: Validates `run.bat` launcher and pre-flight Python verification (`results/v0.05/operational_log.txt`).
+- `verify_milestone_v04.py`: Validates aggregate modal folder switching and selective file filtering (`results/v0.04/operational_log.txt`).
