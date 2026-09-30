@@ -154,6 +154,18 @@ class AggregateModal(ctk.CTkToplevel):
         )
         self.lbl_preview_title.pack(side="left")
 
+        self.btn_copy_preview = ctk.CTkButton(
+            preview_header,
+            text="📋 Copy All",
+            width=85,
+            height=24,
+            font=ctk.CTkFont(size=11),
+            fg_color="#2c3e50",
+            hover_color="#34495e",
+            command=self._copy_preview_content
+        )
+        self.btn_copy_preview.pack(side="right", padx=(8, 0))
+
         self.lbl_preview_meta = ctk.CTkLabel(
             preview_header,
             text="Click any item on left to preview",
@@ -318,8 +330,18 @@ class AggregateModal(ctk.CTkToplevel):
         self.active_preview_path = full_path
         self.lbl_preview_title.configure(text=f"Preview: {item['name']}")
         self.lbl_preview_meta.configure(text=f"Size: {item['size']} B | Rel: {item['rel_path']}")
-        content = read_file_preview(full_path, max_lines=200)
+        content = read_file_preview(full_path, max_lines=None)
         self._show_preview_text(content)
+
+    def _copy_preview_content(self):
+        """Copies the entire text currently displayed in txt_preview to the Windows clipboard."""
+        text_to_copy = self.txt_preview.get("1.0", "end-1c")
+        if text_to_copy:
+            self.clipboard_clear()
+            self.clipboard_append(text_to_copy)
+            original_text = self.btn_copy_preview.cget("text")
+            self.btn_copy_preview.configure(text="✓ Copied!", fg_color="#27ae60")
+            self.after(2000, lambda: self.btn_copy_preview.configure(text=original_text, fg_color="#2c3e50"))
 
     def _update_summary_preview(self):
         """Displays summary of currently selected files and projected tree map."""
@@ -393,8 +415,8 @@ class AggregateModal(ctk.CTkToplevel):
             self.btn_create.configure(state="normal", text=f"Success ({result['total_files']} files)")
             self.btn_open_folder.pack(side="left", padx=12, pady=8)
 
-            # Preview the actual generated aggregate report
-            preview_content = read_file_preview(created_path, max_lines=250)
+            # Preview the complete generated aggregate report (ALL lines loaded!)
+            preview_content = read_file_preview(created_path, max_lines=None)
             self.lbl_preview_title.configure(text=f"Report: {result['output_filename']}")
             self.lbl_preview_meta.configure(text=f"{result['total_lines']} lines | {result['file_size']/1024:.1f} KB")
             self._show_preview_text(preview_content)

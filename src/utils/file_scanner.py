@@ -90,30 +90,34 @@ def scan_directory(
     results.sort(key=lambda x: x["rel_path"].lower())
     return results
 
-def read_file_preview(file_path: str, max_lines: int = 150) -> str:
-    """Reads the first few lines of a file for preview."""
+def read_file_preview(file_path: str, max_lines: Optional[int] = None) -> str:
+    """
+    Reads lines of a file for preview.
+    If max_lines is None or <= 0, reads the entire file content.
+    """
     if not os.path.exists(file_path) or not os.path.isfile(file_path):
         return "[Error: File not found]"
     
-    text_extensions = {
-        ".txt", ".md", ".py", ".json", ".js", ".ts", ".html", 
-        ".css", ".rs", ".yml", ".yaml", ".xml", ".ini", ".cfg", ".bat", ".ps1"
-    }
-    ext = os.path.splitext(file_path)[1].lower()
-    
-    # Try reading as text
     try:
         with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-            lines = []
-            for _ in range(max_lines):
-                line = f.readline()
-                if not line:
-                    break
-                lines.append(line)
+            if max_lines is None or max_lines <= 0:
+                content = f.read()
+            else:
+                lines = []
+                for _ in range(max_lines):
+                    line = f.readline()
+                    if not line:
+                        break
+                    lines.append(line)
+                content = "".join(lines)
             
-            content = "".join(lines)
             if not content:
                 return "[Empty File]"
             return content
     except Exception as e:
-        return f"[Unable to preview binary or unreadable file: {e}]"
+        return f"[Unable to read file: {e}]"
+
+def read_entire_file(file_path: str) -> str:
+    """Reads and returns the complete text content of a file."""
+    return read_file_preview(file_path, max_lines=None)
+

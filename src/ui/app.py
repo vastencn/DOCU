@@ -173,6 +173,18 @@ class FileBrowserApp(ctk.CTk):
         )
         self.lbl_preview_title.pack(side="left")
 
+        self.btn_copy_preview = ctk.CTkButton(
+            preview_header,
+            text="📋 Copy All",
+            width=85,
+            height=24,
+            font=ctk.CTkFont(size=11),
+            fg_color="#2c3e50",
+            hover_color="#34495e",
+            command=self._copy_preview_content
+        )
+        self.btn_copy_preview.pack(side="right", padx=(8, 0))
+
         self.lbl_file_meta = ctk.CTkLabel(
             preview_header, 
             text="Select a file to preview", 
@@ -286,13 +298,23 @@ class FileBrowserApp(ctk.CTk):
         selected = sum(1 for v in self.checkbox_vars.values() if v.get())
         self.update_status(selected, len(self.scanned_files))
 
+    def _copy_preview_content(self):
+        """Copies the entire text currently displayed in txt_preview to the Windows clipboard."""
+        text_to_copy = self.txt_preview.get("1.0", "end-1c")
+        if text_to_copy:
+            self.clipboard_clear()
+            self.clipboard_append(text_to_copy)
+            original_text = self.btn_copy_preview.cget("text")
+            self.btn_copy_preview.configure(text="✓ Copied!", fg_color="#27ae60")
+            self.after(2000, lambda: self.btn_copy_preview.configure(text=original_text, fg_color="#2c3e50"))
+
     def preview_file(self, file_path: str, file_info: Dict[str, Any]):
         """Renders file content into the preview text area."""
         self.selected_file_path = file_path
         self.lbl_preview_title.configure(text=f"Preview: {file_info['name']}")
         self.lbl_file_meta.configure(text=f"Size: {file_info['size_str']} | Type: {file_info['ext'] or 'None'}")
 
-        content = read_file_preview(file_path, max_lines=250)
+        content = read_file_preview(file_path, max_lines=None)
 
         self.txt_preview.configure(state="normal")
         self.txt_preview.delete("1.0", "end")

@@ -2,6 +2,20 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.06] - 2026-09-30
+
+### Fixed & Enhanced
+- **Full File Report Preview (Eliminated 250-Line Truncation)**:
+  - Fixed `read_file_preview()` in `src/utils/file_scanner.py` to support `max_lines=None`, enabling full file loading without truncation.
+  - Updated `AggregateModal._execute_aggregation()` and `_inspect_file()` to load all lines of generated aggregate reports and scanned files into `txt_preview`.
+  - Updated `FileBrowserApp.preview_file()` in `src/ui/app.py` to load complete files without line limits.
+- **Copy All to Clipboard**:
+  - Added dedicated `📋 Copy All` buttons to the preview headers in both `AggregateModal` and `FileBrowserApp`.
+  - Enables one-click copying of full aggregated text (even 7,500+ lines) directly into the Windows clipboard with visual confirmation feedback (`✓ Copied!`).
+- **Testing & Verification**:
+  - Created `verify_milestone_v06.py` verifying full reading on `aggregate_stages_ALL_20260930_162639.txt` (7,791 lines loaded completely).
+  - Saved operational log to `results/v0.06/operational_log.txt`.
+
 ## [v0.05] - 2026-09-30
 
 ### Added
