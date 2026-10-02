@@ -23,6 +23,7 @@ class AggregateModal(ctk.CTkToplevel):
         self.checkbox_vars: Dict[str, ctk.BooleanVar] = {}
         self.active_preview_path: str = ""
         self.has_aggregated: bool = False
+        self.last_generated_report: Optional[str] = None
 
         # Window settings
         self.title("DOCU — Create Folder Aggregate")
@@ -473,6 +474,7 @@ class AggregateModal(ctk.CTkToplevel):
             )
 
             created_path = result["output_path"]
+            self.last_generated_report = created_path
             self.has_aggregated = True
             timestamp_str = datetime.datetime.now().strftime("%H:%M:%S")
             msg = f"Done ({timestamp_str})! Created {result['output_filename']} ({result['total_files']} files, {result['total_lines']} lines)"

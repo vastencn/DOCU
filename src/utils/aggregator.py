@@ -61,7 +61,7 @@ def collect_files_for_aggregation(
     valid_exts = None
     
     if file_type_upper == "JS":
-        valid_exts = {".js", ".mjs", ".cjs", ".jsx"}
+        valid_exts = {".js"}
     elif file_type_upper == "JSON":
         valid_exts = {".json"}
     elif file_type_upper == "ALL":

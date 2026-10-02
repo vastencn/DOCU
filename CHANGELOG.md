@@ -2,6 +2,19 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.09] - 2026-10-02
+
+### Changed & Enhanced
+- **Strictly Exclusive `.js` File Filtering**:
+  - Restricted the JS file filter in `src/utils/aggregator.py` from matching alternate JavaScript variants (`.mjs`, `.cjs`, `.jsx`) to strictly and exclusively `{".js"}`.
+  - Ensured that selecting "JS" in the Create Aggregate modal populates candidate lists, projected tree maps, and aggregate reports with `.js` files only.
+  - Non-standard JS variants like `.mjs` can still be aggregated on-demand via the "Custom" extension filter (`.mjs`) or under "All".
+- **Modal Report Path Tracking**:
+  - Added `self.last_generated_report` property to `AggregateModal` in `src/ui/aggregate_modal.py` to cleanly track and expose the file path of generated aggregate reports.
+- **Verification Protocol**:
+  - Created `verify_milestone_v09.py` containing automated test cases verifying that `.mjs`, `.cjs`, `.jsx`, `.json`, and `.txt` files are strictly rejected under the JS filter across both the collection engine and the GUI modal.
+  - Operational log saved to `results/v0.09/operational_log.txt`.
+
 ## [v0.08] - 2026-09-30
 
 ### Fixed & Verified

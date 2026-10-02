@@ -90,7 +90,7 @@ E:\DOCU\
 
 ### `src/utils/aggregator.py`
 - **`generate_tree_map()`**: Converts a list of relative file paths into a clean ASCII tree representation at the top of the aggregate report.
-- **`collect_files_for_aggregation()`**: Scans directories with support for recursive or top-level scanning (`recursive: bool`), filtering by extension and ignoring cache/build artifacts.
+- **`collect_files_for_aggregation()`**: Scans directories with support for recursive or top-level scanning (`recursive: bool`), filtering by extension ('JS' strictly matches only `.js` files, 'JSON', 'All', or user-defined custom extensions) and ignoring cache/build artifacts.
 - **`create_aggregate_file()`**: Compiles all target or pre-selected files (`selected_files: List[Dict]`) into a single unified report formatted with:
   - Header report metadata and recursion status.
   - Hierarchical tree map reflecting included files.
@@ -116,8 +116,10 @@ The DOCU aggregation engine maintains zero in-memory caching of file contents:
 
 ## Verification Protocol
 All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v09.py`: Validates exclusive `.js` filtering, rejecting `.mjs`, `.cjs`, `.jsx`, `.json`, etc. across collection engine and GUI modal (`results/v0.09/operational_log.txt`).
 - `verify_milestone_v08.py`: Validates 4-cycle real-time disk mutation and cache-free regeneration (`results/v0.08/operational_log.txt`).
 - `verify_milestone_v07.py`: Validates live in-place `🔄 Regenerate` button transformation and disk rescan (`results/v0.07/operational_log.txt`).
 - `verify_milestone_v06.py`: Validates complete file loading without truncation and clipboard copying (`results/v0.06/operational_log.txt`).
 - `verify_milestone_v05.py`: Validates `run.bat` launcher and pre-flight Python verification (`results/v0.05/operational_log.txt`).
 - `verify_milestone_v04.py`: Validates aggregate modal folder switching and selective file filtering (`results/v0.04/operational_log.txt`).
+
