@@ -47,7 +47,8 @@ def collect_files_for_aggregation(
     target_dir: str,
     file_type: str = "All",
     custom_ext: Optional[str] = None,
-    recursive: bool = True
+    recursive: bool = True,
+    search_query: str = ""
 ) -> List[Dict[str, Any]]:
     """
     Scans target_dir and collects metadata for files matching the requested file_type.
@@ -114,6 +115,11 @@ def collect_files_for_aggregation(
             continue
 
         rel_path = os.path.relpath(entry.path, target_dir)
+        if search_query:
+            query_lower = search_query.strip().lower()
+            if query_lower and (query_lower not in entry.name.lower() and query_lower not in rel_path.lower()):
+                continue
+
         try:
             size = entry.stat().st_size
         except OSError:

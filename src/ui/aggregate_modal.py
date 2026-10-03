@@ -1,4 +1,5 @@
 import os
+import time
 import datetime
 import subprocess
 import customtkinter as ctk
@@ -41,6 +42,10 @@ class AggregateModal(ctk.CTkToplevel):
         self.active_preview_path: str = ""
         self.has_aggregated: bool = False
         self.last_generated_report: Optional[str] = None
+
+        # Rate limiting and render throttling (max twice per second / 500ms)
+        self._last_render_time: float = 0.0
+        self._pending_render_job = None
 
         # Window settings
         self.title("DOCU — Create Folder Aggregate")
@@ -88,11 +93,11 @@ class AggregateModal(ctk.CTkToplevel):
             text="🔄 Rescan",
             width=80,
             height=32,
-            command=self.refresh_file_list
+            command=lambda: self.schedule_refresh_file_list(immediate=True)
         )
         btn_rescan.pack(side="left")
 
-        # Row 2: Recursive Option & File Type Options
+        # Row 2: Recursive Option, File Type Options, Search Filter
         row2 = ctk.CTkFrame(top_frame, fg_color="transparent")
         row2.pack(fill="x", padx=10, pady=(4, 8))
 
@@ -102,10 +107,10 @@ class AggregateModal(ctk.CTkToplevel):
             row2,
             text="Include Recursive",
             variable=self.var_recursive,
-            command=self.refresh_file_list,
+            command=self.schedule_refresh_file_list,
             font=ctk.CTkFont(size=12, weight="bold")
         )
-        self.chk_recursive.pack(side="left", padx=(0, 16))
+        self.chk_recursive.pack(side="left", padx=(0, 14))
 
         # File type radio buttons
         lbl_types = ctk.CTkLabel(row2, text="Types:", font=ctk.CTkFont(size=12))
@@ -113,21 +118,29 @@ class AggregateModal(ctk.CTkToplevel):
 
         self.type_var = ctk.StringVar(value="All")
 
-        rb_all = ctk.CTkRadioButton(row2, text="All", variable=self.type_var, value="All", command=self.refresh_file_list)
-        rb_all.pack(side="left", padx=(0, 10))
+        rb_all = ctk.CTkRadioButton(row2, text="All", variable=self.type_var, value="All", command=self.schedule_refresh_file_list)
+        rb_all.pack(side="left", padx=(0, 8))
 
-        rb_js = ctk.CTkRadioButton(row2, text="JS", variable=self.type_var, value="JS", command=self.refresh_file_list)
-        rb_js.pack(side="left", padx=(0, 10))
+        rb_js = ctk.CTkRadioButton(row2, text="JS", variable=self.type_var, value="JS", command=self.schedule_refresh_file_list)
+        rb_js.pack(side="left", padx=(0, 8))
 
-        rb_json = ctk.CTkRadioButton(row2, text="JSON", variable=self.type_var, value="JSON", command=self.refresh_file_list)
-        rb_json.pack(side="left", padx=(0, 10))
+        rb_json = ctk.CTkRadioButton(row2, text="JSON", variable=self.type_var, value="JSON", command=self.schedule_refresh_file_list)
+        rb_json.pack(side="left", padx=(0, 8))
 
-        rb_custom = ctk.CTkRadioButton(row2, text="Custom:", variable=self.type_var, value="Custom", command=self.refresh_file_list)
-        rb_custom.pack(side="left", padx=(0, 6))
+        rb_custom = ctk.CTkRadioButton(row2, text="Custom:", variable=self.type_var, value="Custom", command=self.schedule_refresh_file_list)
+        rb_custom.pack(side="left", padx=(0, 4))
 
-        self.entry_custom = ctk.CTkEntry(row2, placeholder_text=".py or .md", width=100)
-        self.entry_custom.pack(side="left", padx=(0, 8))
-        self.entry_custom.bind("<Return>", lambda e: self.refresh_file_list())
+        self.entry_custom = ctk.CTkEntry(row2, placeholder_text=".py or .md", width=80)
+        self.entry_custom.pack(side="left", padx=(0, 12))
+        self.entry_custom.bind("<Return>", lambda e: self.schedule_refresh_file_list(immediate=True))
+
+        # Search filter entry
+        lbl_search = ctk.CTkLabel(row2, text="Search:", font=ctk.CTkFont(size=12))
+        lbl_search.pack(side="left", padx=(0, 6))
+
+        self.entry_search = ctk.CTkEntry(row2, placeholder_text="Filter filenames...", width=140)
+        self.entry_search.pack(side="left", padx=(0, 8))
+        self.entry_search.bind("<KeyRelease>", lambda e: self.schedule_refresh_file_list())
 
         # 2. Main Body Split: Left = Checklist, Right = Preview & Inspection
         body_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -254,21 +267,52 @@ class AggregateModal(ctk.CTkToplevel):
             self.target_dir = os.path.normpath(chosen)
             self.entry_folder.delete(0, "end")
             self.entry_folder.insert(0, self.target_dir)
-            self.refresh_file_list()
+            self.schedule_refresh_file_list(immediate=True)
 
     def _on_folder_entry_changed(self):
         path = self.entry_folder.get().strip()
         if os.path.isdir(path):
             self.target_dir = os.path.normpath(path)
-            self.refresh_file_list()
+            self.schedule_refresh_file_list(immediate=True)
         else:
             self.lbl_status.configure(text=f"Folder not found: {path}", text_color="red")
 
+    def schedule_refresh_file_list(self, immediate: bool = False):
+        """
+        Limits rendering of the tree view to at most twice per second (500ms debounce/throttle).
+        Keyboard and filter updates are debounced by 500ms to keep the UI fluid and prevent freezes.
+        Explicit actions (like <Return> or Rescan) can request immediate execution.
+        """
+        now = time.time()
+        elapsed = now - self._last_render_time
+
+        if self._pending_render_job is not None:
+            try:
+                self.after_cancel(self._pending_render_job)
+            except Exception:
+                pass
+            self._pending_render_job = None
+
+        if immediate and elapsed >= 0.5:
+            self._execute_refresh_and_render()
+        else:
+            delay_ms = 500 if not immediate else max(50, int((0.5 - elapsed) * 1000))
+            self._pending_render_job = self.after(delay_ms, self._on_scheduled_render)
+
+    def _on_scheduled_render(self):
+        self._pending_render_job = None
+        self._execute_refresh_and_render()
+
+    def _execute_refresh_and_render(self):
+        self._last_render_time = time.time()
+        self.refresh_file_list()
+
     def refresh_file_list(self):
         """
-        Scans target folder based on recursive toggle and file type.
-        Regenerates collapsible folder checklist with all files checked by default.
+        Scans target folder based on recursive toggle, file type, and optional search query.
+        Regenerates collapsible folder checklist with all files checked by default (capped at MAX_WIDGETS=150).
         """
+        self._last_render_time = time.time()
         path = self.entry_folder.get().strip()
         if not path or not os.path.isdir(path):
             path = self.target_dir
@@ -281,12 +325,14 @@ class AggregateModal(ctk.CTkToplevel):
         sel_type = self.type_var.get()
         custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
         is_recursive = self.var_recursive.get()
+        search_query = self.entry_search.get().strip() if hasattr(self, "entry_search") else ""
 
         self.scanned_candidates = collect_files_for_aggregation(
             target_dir=self.target_dir,
             file_type=sel_type,
             custom_ext=custom_ext,
-            recursive=is_recursive
+            recursive=is_recursive,
+            search_query=search_query
         )
 
         self._render_tree_view()
@@ -322,7 +368,7 @@ class AggregateModal(ctk.CTkToplevel):
         return root
 
     def _render_tree_view(self, excluded_paths: Optional[Set[str]] = None):
-        """Renders the hierarchical collapsible folder tree into self.file_scroll_frame."""
+        """Renders the hierarchical collapsible folder tree into self.file_scroll_frame (capped at MAX_WIDGETS=150)."""
         if excluded_paths is None:
             excluded_paths = set()
 
@@ -338,7 +384,10 @@ class AggregateModal(ctk.CTkToplevel):
             self._show_preview_text("[No files found for aggregation]")
             return
 
-        self.root_folder_node = self._build_folder_tree(self.scanned_candidates)
+        MAX_WIDGETS = 150
+        display_candidates = self.scanned_candidates[:MAX_WIDGETS]
+
+        self.root_folder_node = self._build_folder_tree(display_candidates)
 
         # 1. Render root files group if any
         if self.root_folder_node.files:
@@ -365,7 +414,18 @@ class AggregateModal(ctk.CTkToplevel):
         for node in reversed(self.all_folder_nodes):
             self._update_folder_var_from_children(node)
 
-        total = len(self.scanned_candidates)
+        # 4. If capped, render warning label at the bottom of the scroll frame
+        if len(self.scanned_candidates) > MAX_WIDGETS:
+            remaining = len(self.scanned_candidates) - MAX_WIDGETS
+            lbl_limit = ctk.CTkLabel(
+                self.file_scroll_frame, 
+                text=f"...and {remaining} more files.\nUse the search filter to narrow results.", 
+                text_color="yellow"
+            )
+            lbl_limit.pack(pady=10)
+
+        total_scanned = len(self.scanned_candidates)
+        displayed_count = len(display_candidates)
         selected = sum(1 for v in self.checkbox_vars.values() if v.get())
         self.has_aggregated = False
         self.btn_create.configure(
@@ -374,11 +434,17 @@ class AggregateModal(ctk.CTkToplevel):
             fg_color="#28a745",
             hover_color="#218838"
         )
-        self._update_selection_counter(selected, total)
-        self.lbl_status.configure(
-            text=f"Found {total} files (Recursive: {'Yes' if self.var_recursive.get() else 'No'}).",
-            text_color="gray80"
-        )
+        self._update_selection_counter(selected, total_scanned, displayed_count)
+        if total_scanned > MAX_WIDGETS:
+            self.lbl_status.configure(
+                text=f"Found {total_scanned} files (showing first {displayed_count} | Recursive: {'Yes' if self.var_recursive.get() else 'No'}).",
+                text_color="yellow"
+            )
+        else:
+            self.lbl_status.configure(
+                text=f"Found {total_scanned} files (Recursive: {'Yes' if self.var_recursive.get() else 'No'}).",
+                text_color="gray80"
+            )
         self._show_ready_summary()
 
     def _render_single_folder_node(
@@ -539,12 +605,19 @@ class AggregateModal(ctk.CTkToplevel):
     def _update_counter_from_vars(self):
         selected_count = sum(1 for v in self.checkbox_vars.values() if v.get())
         total_count = len(self.scanned_candidates)
-        self._update_selection_counter(selected_count, total_count)
+        displayed_count = min(len(self.scanned_candidates), 150)
+        self._update_selection_counter(selected_count, total_count, displayed_count)
         if not self.has_aggregated:
-            self.lbl_preview_meta.configure(text=f"{selected_count} / {total_count} files selected")
+            if total_count > 150:
+                self.lbl_preview_meta.configure(text=f"{selected_count} / {displayed_count} shown ({total_count} total)")
+            else:
+                self.lbl_preview_meta.configure(text=f"{selected_count} / {total_count} files selected")
 
-    def _update_selection_counter(self, selected: int, total: int):
-        self.lbl_checklist_title.configure(text=f"Files to Aggregate ({selected}/{total} selected)")
+    def _update_selection_counter(self, selected: int, total: int, displayed: Optional[int] = None):
+        if displayed is not None and total > displayed:
+            self.lbl_checklist_title.configure(text=f"Files to Aggregate ({selected}/{displayed} shown)")
+        else:
+            self.lbl_checklist_title.configure(text=f"Files to Aggregate ({selected}/{total} selected)")
         if self.has_aggregated:
             self.btn_create.configure(text=f"🔄 Regenerate ({selected})")
         else:
@@ -631,12 +704,14 @@ class AggregateModal(ctk.CTkToplevel):
         sel_type = self.type_var.get()
         custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
         is_recursive = self.var_recursive.get()
+        search_query = self.entry_search.get().strip() if hasattr(self, "entry_search") else ""
 
         fresh_candidates = collect_files_for_aggregation(
             target_dir=self.target_dir,
             file_type=sel_type,
             custom_ext=custom_ext,
-            recursive=is_recursive
+            recursive=is_recursive,
+            search_query=search_query
         )
 
         fresh_paths = [f["full_path"] for f in fresh_candidates]
@@ -730,6 +805,12 @@ class AggregateModal(ctk.CTkToplevel):
 
     def destroy(self):
         """Disposes widgets and runs garbage collection on modal close."""
+        if self._pending_render_job is not None:
+            try:
+                self.after_cancel(self._pending_render_job)
+            except Exception:
+                pass
+            self._pending_render_job = None
         self.checkbox_vars.clear()
         self.scanned_candidates.clear()
         try:

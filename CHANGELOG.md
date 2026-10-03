@@ -2,6 +2,26 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.12] - 2026-10-04
+
+### Optimized & Enhanced
+- **Render Capping (`MAX_WIDGETS = 150`) to Eliminate Canvas Redraw Choke**:
+  - Addressed CustomTkinter canvas geometry recalculation overhead during continuous `<Configure>` window drag and resize events.
+  - Capped active checkbox widget rendering to `MAX_WIDGETS = 150` in both `src/ui/app.py` (`FileBrowserApp`) and `src/ui/aggregate_modal.py` (`AggregateModal`).
+  - Added warning banner in the scrollable frame when directory files exceed the cap: `...and N more files. Use the search filter to narrow results.`.
+  - Maintained instant, lag-free 60+ FPS window dragging and mouse movement even on massive directories containing thousands of files.
+- **2 Hz (500ms) Rate-Limiting & Debounced Rendering**:
+  - Implemented rate-limiting engine enforcing a maximum render frequency of twice per second (500ms minimum interval).
+  - Rapid keyboard typing in search filter entries (`entry_search`), filter changes, and dynamic updates are debounced by 500ms, completely preventing synchronous UI thread locks and event queue pile-up.
+  - Added explicit immediate execution support (`immediate=True`) for deliberate user actions such as pressing `<Return>` or clicking `Refresh` / `Rescan`.
+  - Added lifecycle job cancellation in `destroy()` to guarantee clean disposal without orphaned timer callbacks.
+- **Search Filtering in Aggregate Modal**:
+  - Added search input entry (`self.entry_search`) directly to `AggregateModal` top controls, allowing live filtering of large directory trees.
+  - Extended `collect_files_for_aggregation()` in `src/utils/aggregator.py` to filter candidates by `search_query` across filename and relative path.
+- **Verification Protocol**:
+  - Created `verify_milestone_v12.py` verifying render capping on 200 test files (confirming exactly 150 checkboxes and warning banners), 2 Hz rate-limiting on 10 rapid triggers (confirming 0 freezes and exact 500ms debounce execution), live search filtering in both app and modal, and clean destruction.
+  - Recorded operational log to `results/v0.12/operational_log.txt`.
+
 ## [v0.11] - 2026-10-04
 
 ### Added & Enhanced

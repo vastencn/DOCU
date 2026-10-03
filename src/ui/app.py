@@ -1,4 +1,5 @@
 import os
+import time
 import customtkinter as ctk
 from tkinter import filedialog
 from typing import Dict, List, Any
@@ -23,6 +24,10 @@ class FileBrowserApp(ctk.CTk):
         self.checkbox_vars: Dict[str, ctk.BooleanVar] = {}
         self.selected_file_path: str = ""
 
+        # Rate limiting and render throttling (max twice per second / 500ms)
+        self._last_render_time: float = 0.0
+        self._pending_render_job = None
+
         # Build UI
         self._create_header_panel()
         self._create_main_content()
@@ -46,7 +51,7 @@ class FileBrowserApp(ctk.CTk):
         self.entry_path = ctk.CTkEntry(row1, placeholder_text="Enter or browse folder path...", height=34)
         self.entry_path.pack(side="left", fill="x", expand=True, padx=(0, 8))
         self.entry_path.insert(0, self.current_dir)
-        self.entry_path.bind("<Return>", lambda event: self.scan_files())
+        self.entry_path.bind("<Return>", lambda event: self.schedule_scan_files(immediate=True))
 
         btn_browse = ctk.CTkButton(
             row1, 
@@ -75,7 +80,7 @@ class FileBrowserApp(ctk.CTk):
             text="🔄 Refresh", 
             width=90, 
             height=34, 
-            command=self.scan_files
+            command=lambda: self.schedule_scan_files(immediate=True)
         )
         btn_refresh.pack(side="left")
 
@@ -97,7 +102,7 @@ class FileBrowserApp(ctk.CTk):
                 "JavaScript (*.js)"
             ],
             width=160,
-            command=lambda choice: self.scan_files()
+            command=lambda choice: self.schedule_scan_files()
         )
         self.combo_ext.set("All Files (*.*)")
         self.combo_ext.pack(side="left", padx=(0, 12))
@@ -107,14 +112,14 @@ class FileBrowserApp(ctk.CTk):
 
         self.entry_search = ctk.CTkEntry(row2, placeholder_text="Filter by filename...", width=200)
         self.entry_search.pack(side="left", padx=(0, 12))
-        self.entry_search.bind("<KeyRelease>", lambda event: self.scan_files())
+        self.entry_search.bind("<KeyRelease>", lambda event: self.schedule_scan_files())
 
         self.var_subfolders = ctk.BooleanVar(value=True)
         self.chk_subfolders = ctk.CTkCheckBox(
             row2, 
             text="Include Subfolders", 
             variable=self.var_subfolders,
-            command=self.scan_files
+            command=self.schedule_scan_files
         )
         self.chk_subfolders.pack(side="left", padx=(0, 12))
 
@@ -225,10 +230,41 @@ class FileBrowserApp(ctk.CTk):
             self.current_dir = os.path.normpath(folder)
             self.entry_path.delete(0, "end")
             self.entry_path.insert(0, self.current_dir)
-            self.scan_files()
+            self.schedule_scan_files(immediate=True)
+
+    def schedule_scan_files(self, immediate: bool = False):
+        """
+        Limits rendering of the checklist to at most twice per second (500ms debounce/throttle).
+        Keyboard and filter updates are debounced by 500ms to keep the UI fluid and prevent freezes.
+        Explicit actions (like <Return> or Refresh) can request immediate execution.
+        """
+        now = time.time()
+        elapsed = now - self._last_render_time
+
+        if self._pending_render_job is not None:
+            try:
+                self.after_cancel(self._pending_render_job)
+            except Exception:
+                pass
+            self._pending_render_job = None
+
+        if immediate and elapsed >= 0.5:
+            self._execute_scan_and_render()
+        else:
+            delay_ms = 500 if not immediate else max(50, int((0.5 - elapsed) * 1000))
+            self._pending_render_job = self.after(delay_ms, self._on_scheduled_render)
+
+    def _on_scheduled_render(self):
+        self._pending_render_job = None
+        self._execute_scan_and_render()
+
+    def _execute_scan_and_render(self):
+        self._last_render_time = time.time()
+        self.scan_files()
 
     def scan_files(self):
-        """Scans the configured directory and updates checklist widgets."""
+        """Scans the configured directory and updates checklist widgets (capped at MAX_WIDGETS=150)."""
+        self._last_render_time = time.time()
         path_input = self.entry_path.get().strip()
         if not path_input:
             path_input = self.current_dir
@@ -260,8 +296,10 @@ class FileBrowserApp(ctk.CTk):
             self.update_status(0, 0)
             return
 
-        # Pack CTkCheckBox for each file (1 lightweight widget per file)
-        for item in self.scanned_files:
+        MAX_WIDGETS = 150
+        display_items = self.scanned_files[:MAX_WIDGETS]
+
+        for item in display_items:
             file_path = item["full_path"]
             var = ctk.BooleanVar(value=False)
             self.checkbox_vars[file_path] = var
@@ -277,8 +315,23 @@ class FileBrowserApp(ctk.CTk):
             chk.bind("<Double-Button-1>", lambda e, p=file_path, it=item: self.preview_file(p, it))
             chk.bind("<Button-3>", lambda e, p=file_path, it=item: self.preview_file(p, it))
 
+        if len(self.scanned_files) > MAX_WIDGETS:
+            lbl_limit = ctk.CTkLabel(
+                self.file_scroll_frame, 
+                text=f"...and {len(self.scanned_files) - MAX_WIDGETS} more files.\nUse the search filter to narrow results.", 
+                text_color="yellow"
+            )
+            lbl_limit.pack(pady=10)
+
         self.update_status(0, len(self.scanned_files))
-        self.lbl_status.configure(text=f"Scanned {len(self.scanned_files)} files in {self.current_dir} (Double-click to preview)")
+        if len(self.scanned_files) > MAX_WIDGETS:
+            self.lbl_status.configure(
+                text=f"Scanned {len(self.scanned_files)} files in {self.current_dir} (showing first {len(display_items)}, use search filter to narrow | Double-click to preview)"
+            )
+        else:
+            self.lbl_status.configure(
+                text=f"Scanned {len(self.scanned_files)} files in {self.current_dir} (Double-click to preview)"
+            )
         import gc
         gc.collect()
 
@@ -375,4 +428,13 @@ class FileBrowserApp(ctk.CTk):
                 "ext": ".txt"
             }
             self.preview_file(report_path, file_info)
+
+    def destroy(self):
+        if self._pending_render_job is not None:
+            try:
+                self.after_cancel(self._pending_render_job)
+            except Exception:
+                pass
+            self._pending_render_job = None
+        super().destroy()
 
