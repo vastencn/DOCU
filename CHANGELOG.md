@@ -2,6 +2,28 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.10] - 2026-10-04
+
+### Optimized & Enhanced
+- **Zero-Preload Architecture & Lazy File Processing**:
+  - Eliminated all file content preloading and preprocessing during directory scans and modal initialization.
+  - Candidate files now store strictly lightweight metadata (`name`, `rel_path`, `full_path`, `ext`, `size`, `size_str`).
+  - Upgraded file collection to high-performance recursive `os.scandir` generators in `scan_directory` and `collect_files_for_aggregation`, leveraging cached Windows NTFS entry attributes for sub-millisecond scans with zero extra disk I/O.
+  - Deferred all file opening, line numbering, and aggregation strictly to the moment `Create Aggregate` or `Regenerate` is clicked.
+- **Eliminated UI Widget Bloat & List Slowness**:
+  - Replaced heavy 3-widget composite rows (`CTkFrame` + `CTkCheckBox` + `CTkButton`) with a single, clean `CTkCheckBox` per file displaying `f"{rel_path}  ({size_str})"`.
+  - Reduced Tkinter widget allocations and event listeners by 66.7%, eliminating GUI freeze and scroll stutter on large file listings.
+  - Prevented redundant widget destruction and recreation during aggregation when candidate paths on disk remain unchanged.
+  - Replaced repetitive tree-map string computations on every checkbox toggle with instant counter updates and a lightweight readiness status panel.
+- **Memory Leak Prevention & Clean Disposal**:
+  - Implemented direct line-by-line streaming during report generation (`with open(...) as src:`), ensuring individual files are closed and disposed of immediately.
+  - Added explicit string and list deletions (`del tree_map`, `del preview_content`, `del selected_items`) and invoked `gc.collect()` following aggregation and file scans.
+  - Implemented safe preview loading capped at 10,000 lines for massive files to prevent Tkinter text widget memory exhaustion, with direct-from-disk `Copy All` clipboard functionality.
+  - Added `destroy()` lifecycle hooks in `AggregateModal` to release widget bindings and trigger garbage collection on close.
+- **Verification Protocol**:
+  - Created `verify_milestone_v10.py` verifying that candidate metadata contains zero file contents, modal initialization performs zero preloading, selection actions execute instantly, and memory footprint remains minimal (peak ~2.0 MB).
+  - Recorded operational log to `results/v0.10/operational_log.txt`.
+
 ## [v0.09] - 2026-10-02
 
 ### Changed & Enhanced

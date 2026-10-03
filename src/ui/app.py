@@ -260,38 +260,27 @@ class FileBrowserApp(ctk.CTk):
             self.update_status(0, 0)
             return
 
-        # Pack CTkCheckBox for each file
+        # Pack CTkCheckBox for each file (1 lightweight widget per file)
         for item in self.scanned_files:
             file_path = item["full_path"]
             var = ctk.BooleanVar(value=False)
             self.checkbox_vars[file_path] = var
 
-            item_frame = ctk.CTkFrame(self.file_scroll_frame, fg_color="transparent")
-            item_frame.pack(fill="x", pady=2, padx=4)
-
             chk = ctk.CTkCheckBox(
-                item_frame,
-                text=item["rel_path"],
+                self.file_scroll_frame,
+                text=f"{item['rel_path']}  ({item['size_str']})",
                 variable=var,
                 command=self._on_checkbox_toggle,
-                font=ctk.CTkFont(size=12)
+                font=ctk.CTkFont(size=11)
             )
-            chk.pack(side="left", fill="x", expand=True)
-
-            btn_view = ctk.CTkButton(
-                item_frame,
-                text=item["size_str"],
-                width=65,
-                height=22,
-                font=ctk.CTkFont(size=10),
-                fg_color="gray25",
-                hover_color="gray35",
-                command=lambda p=file_path, it=item: self.preview_file(p, it)
-            )
-            btn_view.pack(side="right", padx=(4, 0))
+            chk.pack(fill="x", anchor="w", pady=2, padx=6)
+            chk.bind("<Double-Button-1>", lambda e, p=file_path, it=item: self.preview_file(p, it))
+            chk.bind("<Button-3>", lambda e, p=file_path, it=item: self.preview_file(p, it))
 
         self.update_status(0, len(self.scanned_files))
-        self.lbl_status.configure(text=f"Scanned {len(self.scanned_files)} files in {self.current_dir}")
+        self.lbl_status.configure(text=f"Scanned {len(self.scanned_files)} files in {self.current_dir} (Double-click to preview)")
+        import gc
+        gc.collect()
 
     def _on_checkbox_toggle(self):
         """Update selected count when checkboxes change."""
@@ -299,27 +288,48 @@ class FileBrowserApp(ctk.CTk):
         self.update_status(selected, len(self.scanned_files))
 
     def _copy_preview_content(self):
-        """Copies the entire text currently displayed in txt_preview to the Windows clipboard."""
-        text_to_copy = self.txt_preview.get("1.0", "end-1c")
-        if text_to_copy:
-            self.clipboard_clear()
-            self.clipboard_append(text_to_copy)
+        """Copies the entire text directly from disk to the Windows clipboard."""
+        try:
+            if self.selected_file_path and os.path.isfile(self.selected_file_path):
+                with open(self.selected_file_path, "r", encoding="utf-8", errors="replace") as f:
+                    full_text = f.read()
+                self.clipboard_clear()
+                self.clipboard_append(full_text)
+                del full_text
+                import gc
+                gc.collect()
+            else:
+                text_to_copy = self.txt_preview.get("1.0", "end-1c")
+                if text_to_copy:
+                    self.clipboard_clear()
+                    self.clipboard_append(text_to_copy)
+
             original_text = self.btn_copy_preview.cget("text")
             self.btn_copy_preview.configure(text="✓ Copied!", fg_color="#27ae60")
             self.after(2000, lambda: self.btn_copy_preview.configure(text=original_text, fg_color="#2c3e50"))
+        except Exception as e:
+            self.lbl_status.configure(text=f"Copy error: {e}")
 
     def preview_file(self, file_path: str, file_info: Dict[str, Any]):
-        """Renders file content into the preview text area."""
+        """Renders file content into the preview text area safely."""
         self.selected_file_path = file_path
         self.lbl_preview_title.configure(text=f"Preview: {file_info['name']}")
         self.lbl_file_meta.configure(text=f"Size: {file_info['size_str']} | Type: {file_info['ext'] or 'None'}")
 
-        content = read_file_preview(file_path, max_lines=None)
+        # Safe preview up to 5,000 lines to avoid freezing Tkinter on giant files
+        MAX_PREVIEW_LINES = 5000
+        content = read_file_preview(file_path, max_lines=MAX_PREVIEW_LINES)
+        if file_info.get("size", 0) > 1024 * 1024:
+            content += f"\n\n[... Preview capped at {MAX_PREVIEW_LINES} lines to prevent memory bloat ({file_info['size_str']}). Use 'Copy All' to copy full content.]"
 
         self.txt_preview.configure(state="normal")
         self.txt_preview.delete("1.0", "end")
         self.txt_preview.insert("1.0", content)
         self.txt_preview.configure(state="disabled")
+
+        del content
+        import gc
+        gc.collect()
 
     def select_all(self):
         for var in self.checkbox_vars.values():

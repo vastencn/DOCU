@@ -41,6 +41,8 @@ def generate_tree_map(root_dir: str, rel_paths: List[str]) -> str:
     _render(tree)
     return "\n".join(lines) + "\n"
 
+from src.utils.file_scanner import format_size
+
 def collect_files_for_aggregation(
     target_dir: str,
     file_type: str = "All",
@@ -48,9 +50,10 @@ def collect_files_for_aggregation(
     recursive: bool = True
 ) -> List[Dict[str, Any]]:
     """
-    Scans target_dir and collects files matching the requested file_type.
-    Supported file_types: 'JS', 'JSON', 'All', or custom extension.
+    Scans target_dir and collects metadata for files matching the requested file_type.
+    Supported file_types: 'JS' (strictly .js), 'JSON', 'All', or custom extension.
     If recursive is False, only immediate files in target_dir are collected.
+    Zero file content is loaded during this scan.
     """
     if not os.path.exists(target_dir) or not os.path.isdir(target_dir):
         return []
@@ -74,49 +77,56 @@ def collect_files_for_aggregation(
 
     matched_files = []
 
-    if recursive:
-        for root, dirs, files in os.walk(target_dir):
-            dirs[:] = [d for d in dirs if d not in exclude_dirs]
-            for file in files:
-                ext = os.path.splitext(file)[1].lower()
-                if valid_exts is not None and ext not in valid_exts:
-                    continue
-
-                full_path = os.path.join(root, file)
-                rel_path = os.path.relpath(full_path, target_dir)
-                try:
-                    size = os.path.getsize(full_path)
-                except OSError:
-                    size = 0
-
-                matched_files.append({
-                    "name": file,
-                    "rel_path": rel_path,
-                    "full_path": full_path,
-                    "ext": ext,
-                    "size": size
-                })
-    else:
+    def _walk_entries(current_path: str):
         try:
-            with os.scandir(target_dir) as entries:
+            with os.scandir(current_path) as entries:
                 for entry in entries:
-                    if entry.is_file():
-                        ext = os.path.splitext(entry.name)[1].lower()
-                        if valid_exts is not None and ext not in valid_exts:
-                            continue
-                        try:
-                            size = entry.stat().st_size
-                        except OSError:
-                            size = 0
-                        matched_files.append({
-                            "name": entry.name,
-                            "rel_path": entry.name,
-                            "full_path": entry.path,
-                            "ext": ext,
-                            "size": size
-                        })
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if entry.name not in exclude_dirs:
+                                yield from _walk_entries(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            yield entry
+                    except OSError:
+                        continue
         except OSError:
             pass
+
+    if recursive:
+        entry_iter = _walk_entries(target_dir)
+    else:
+        def _flat_entries(current_path: str):
+            try:
+                with os.scandir(current_path) as entries:
+                    for entry in entries:
+                        try:
+                            if entry.is_file(follow_symlinks=False):
+                                yield entry
+                        except OSError:
+                            continue
+            except OSError:
+                pass
+        entry_iter = _flat_entries(target_dir)
+
+    for entry in entry_iter:
+        ext = os.path.splitext(entry.name)[1].lower()
+        if valid_exts is not None and ext not in valid_exts:
+            continue
+
+        rel_path = os.path.relpath(entry.path, target_dir)
+        try:
+            size = entry.stat().st_size
+        except OSError:
+            size = 0
+
+        matched_files.append({
+            "name": entry.name,
+            "rel_path": rel_path,
+            "full_path": entry.path,
+            "ext": ext,
+            "size": size,
+            "size_str": format_size(size)
+        })
 
     matched_files.sort(key=lambda x: x["rel_path"].lower())
     return matched_files
@@ -172,6 +182,7 @@ def create_aggregate_file(
         out.write("-" * 80 + "\n")
         out.write(tree_map)
         out.write("-" * 80 + "\n\n")
+        del tree_map
 
         # 2. File Content Aggregation
         for file_info in files:
@@ -203,6 +214,9 @@ def create_aggregate_file(
             out.write("\n\n")
 
     file_size_bytes = os.path.getsize(out_filepath)
+
+    import gc
+    gc.collect()
 
     return {
         "success": True,

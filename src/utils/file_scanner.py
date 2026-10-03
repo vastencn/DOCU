@@ -35,57 +35,59 @@ def scan_directory(
 
     query_lower = search_query.strip().lower()
 
-    if include_subfolders:
-        for root, dirs, files in os.walk(target_dir):
-            dirs[:] = [d for d in dirs if d not in exclude_dirs]
-            for file in files:
-                rel_path = os.path.relpath(os.path.join(root, file), target_dir)
-                full_path = os.path.join(root, file)
-                ext = os.path.splitext(file)[1].lower()
-
-                if ext_clean and ext != ext_clean:
-                    continue
-                if query_lower and (query_lower not in file.lower() and query_lower not in rel_path.lower()):
-                    continue
-
-                try:
-                    stat = os.stat(full_path)
-                    size = stat.st_size
-                except OSError:
-                    size = 0
-
-                results.append({
-                    "name": file,
-                    "rel_path": rel_path,
-                    "full_path": full_path,
-                    "size": size,
-                    "size_str": format_size(size),
-                    "ext": ext
-                })
-    else:
+    def _walk_entries(current_path: str):
         try:
-            with os.scandir(target_dir) as entries:
+            with os.scandir(current_path) as entries:
                 for entry in entries:
-                    if entry.is_file():
-                        ext = os.path.splitext(entry.name)[1].lower()
-                        if ext_clean and ext != ext_clean:
-                            continue
-                        if query_lower and query_lower not in entry.name.lower():
-                            continue
-                        try:
-                            size = entry.stat().st_size
-                        except OSError:
-                            size = 0
-                        results.append({
-                            "name": entry.name,
-                            "rel_path": entry.name,
-                            "full_path": entry.path,
-                            "size": size,
-                            "size_str": format_size(size),
-                            "ext": ext
-                        })
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if entry.name not in exclude_dirs:
+                                yield from _walk_entries(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            yield entry
+                    except OSError:
+                        continue
         except OSError:
             pass
+
+    if include_subfolders:
+        entry_iter = _walk_entries(target_dir)
+    else:
+        def _flat_entries(current_path: str):
+            try:
+                with os.scandir(current_path) as entries:
+                    for entry in entries:
+                        try:
+                            if entry.is_file(follow_symlinks=False):
+                                yield entry
+                        except OSError:
+                            continue
+            except OSError:
+                pass
+        entry_iter = _flat_entries(target_dir)
+
+    for entry in entry_iter:
+        ext = os.path.splitext(entry.name)[1].lower()
+        if ext_clean and ext != ext_clean:
+            continue
+
+        rel_path = os.path.relpath(entry.path, target_dir)
+        if query_lower and (query_lower not in entry.name.lower() and query_lower not in rel_path.lower()):
+            continue
+
+        try:
+            size = entry.stat().st_size
+        except OSError:
+            size = 0
+
+        results.append({
+            "name": entry.name,
+            "rel_path": rel_path,
+            "full_path": entry.path,
+            "size": size,
+            "size_str": format_size(size),
+            "ext": ext
+        })
 
     results.sort(key=lambda x: x["rel_path"].lower())
     return results
