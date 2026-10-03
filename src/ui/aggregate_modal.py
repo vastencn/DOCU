@@ -3,13 +3,28 @@ import datetime
 import subprocess
 import customtkinter as ctk
 from tkinter import filedialog
-from typing import Optional, Callable, List, Dict, Any
+from typing import Optional, Callable, List, Dict, Any, Set
 from src.utils.aggregator import (
     collect_files_for_aggregation,
     create_aggregate_file,
     generate_tree_map
 )
-from src.utils.file_scanner import read_file_preview
+from src.utils.file_scanner import read_file_preview, format_size
+
+class FolderNode:
+    def __init__(self, name: str, rel_path: str, is_root: bool = False):
+        self.name = name
+        self.rel_path = rel_path
+        self.is_root = is_root
+        self.subfolders: Dict[str, "FolderNode"] = {}
+        self.files: List[Dict[str, Any]] = []
+        self.total_file_count: int = 0
+        self.var: Optional[ctk.BooleanVar] = None
+        self.btn_toggle: Optional[ctk.CTkButton] = None
+        self.chk_folder: Optional[ctk.CTkCheckBox] = None
+        self.children_frame: Optional[ctk.CTkFrame] = None
+        self.is_expanded: bool = True
+        self.parent: Optional["FolderNode"] = None
 
 class AggregateModal(ctk.CTkToplevel):
     def __init__(self, parent, target_dir: str, on_success_callback: Optional[Callable[[str], None]] = None):
@@ -21,6 +36,8 @@ class AggregateModal(ctk.CTkToplevel):
 
         self.scanned_candidates: List[Dict[str, Any]] = []
         self.checkbox_vars: Dict[str, ctk.BooleanVar] = {}
+        self.all_folder_nodes: List[FolderNode] = []
+        self.root_folder_node: Optional[FolderNode] = None
         self.active_preview_path: str = ""
         self.has_aggregated: bool = False
         self.last_generated_report: Optional[str] = None
@@ -117,7 +134,7 @@ class AggregateModal(ctk.CTkToplevel):
         body_frame.pack(fill="both", expand=True, padx=12, pady=6)
 
         # Left: Scrollable Checklist
-        left_box = ctk.CTkFrame(body_frame, width=500, corner_radius=8)
+        left_box = ctk.CTkFrame(body_frame, width=520, corner_radius=8)
         left_box.pack(side="left", fill="both", expand=False, padx=(0, 6))
         left_box.pack_propagate(False)
 
@@ -126,21 +143,27 @@ class AggregateModal(ctk.CTkToplevel):
 
         self.lbl_checklist_title = ctk.CTkLabel(
             left_header,
-            text="Candidate Files",
+            text="Files to Aggregate",
             font=ctk.CTkFont(size=13, weight="bold")
         )
         self.lbl_checklist_title.pack(side="left")
 
-        btn_invert = ctk.CTkButton(left_header, text="Invert", width=55, height=24, font=ctk.CTkFont(size=11), command=self.invert_selection)
-        btn_invert.pack(side="right", padx=(4, 0))
+        btn_collapse = ctk.CTkButton(left_header, text="Collapse", width=58, height=24, font=ctk.CTkFont(size=11), command=self.collapse_all_folders)
+        btn_collapse.pack(side="right", padx=(2, 0))
 
-        btn_none = ctk.CTkButton(left_header, text="None", width=50, height=24, font=ctk.CTkFont(size=11), command=self.deselect_all)
-        btn_none.pack(side="right", padx=(4, 0))
+        btn_expand = ctk.CTkButton(left_header, text="Expand", width=50, height=24, font=ctk.CTkFont(size=11), command=self.expand_all_folders)
+        btn_expand.pack(side="right", padx=(2, 0))
 
-        btn_all = ctk.CTkButton(left_header, text="All", width=45, height=24, font=ctk.CTkFont(size=11), command=self.select_all)
+        btn_invert = ctk.CTkButton(left_header, text="Invert", width=46, height=24, font=ctk.CTkFont(size=11), command=self.invert_selection)
+        btn_invert.pack(side="right", padx=(2, 0))
+
+        btn_none = ctk.CTkButton(left_header, text="None", width=42, height=24, font=ctk.CTkFont(size=11), command=self.deselect_all)
+        btn_none.pack(side="right", padx=(2, 0))
+
+        btn_all = ctk.CTkButton(left_header, text="All", width=36, height=24, font=ctk.CTkFont(size=11), command=self.select_all)
         btn_all.pack(side="right")
 
-        self.file_scroll_frame = ctk.CTkScrollableFrame(left_box, label_text="Files to Aggregate (Uncheck to Exclude)", corner_radius=6)
+        self.file_scroll_frame = ctk.CTkScrollableFrame(left_box, label_text="Collapsible Folder Tree (Uncheck to Exclude)", corner_radius=6)
         self.file_scroll_frame.pack(fill="both", expand=True, padx=8, pady=(4, 8))
 
         # Right: Preview & Details
@@ -244,7 +267,7 @@ class AggregateModal(ctk.CTkToplevel):
     def refresh_file_list(self):
         """
         Scans target folder based on recursive toggle and file type.
-        Regenerates checklist with all matching files AUTO-CHECKED by default.
+        Regenerates collapsible folder checklist with all files checked by default.
         """
         path = self.entry_folder.get().strip()
         if not path or not os.path.isdir(path):
@@ -266,10 +289,47 @@ class AggregateModal(ctk.CTkToplevel):
             recursive=is_recursive
         )
 
-        # Clear existing checklist
+        self._render_tree_view()
+
+    def _build_folder_tree(self, candidates: List[Dict[str, Any]]) -> FolderNode:
+        root = FolderNode(name="Root", rel_path="", is_root=True)
+        for item in candidates:
+            rel = item["rel_path"].replace("\\", "/")
+            parts = rel.split("/")
+            if len(parts) == 1:
+                root.files.append(item)
+            else:
+                curr = root
+                folder_parts = parts[:-1]
+                curr_path = ""
+                for p in folder_parts:
+                    curr_path = f"{curr_path}/{p}" if curr_path else p
+                    if p not in curr.subfolders:
+                        child = FolderNode(name=p, rel_path=curr_path)
+                        child.parent = curr
+                        curr.subfolders[p] = child
+                    curr = curr.subfolders[p]
+                curr.files.append(item)
+
+        def _calc_counts(node: FolderNode) -> int:
+            total = len(node.files)
+            for sub in node.subfolders.values():
+                total += _calc_counts(sub)
+            node.total_file_count = total
+            return total
+
+        _calc_counts(root)
+        return root
+
+    def _render_tree_view(self, excluded_paths: Optional[Set[str]] = None):
+        """Renders the hierarchical collapsible folder tree into self.file_scroll_frame."""
+        if excluded_paths is None:
+            excluded_paths = set()
+
         for w in self.file_scroll_frame.winfo_children():
             w.destroy()
         self.checkbox_vars.clear()
+        self.all_folder_nodes.clear()
 
         if not self.scanned_candidates:
             lbl_empty = ctk.CTkLabel(self.file_scroll_frame, text="No matching files found.", text_color="gray50")
@@ -278,41 +338,205 @@ class AggregateModal(ctk.CTkToplevel):
             self._show_preview_text("[No files found for aggregation]")
             return
 
-        # Pack checkboxes - ALL CHECKED BY DEFAULT (1 lightweight widget per file)
-        for item in self.scanned_candidates:
-            full_path = item["full_path"]
-            var = ctk.BooleanVar(value=True)  # Auto-checked
-            self.checkbox_vars[full_path] = var
+        self.root_folder_node = self._build_folder_tree(self.scanned_candidates)
 
-            size_label = item.get("size_str") or format_size(item["size"])
-            chk = ctk.CTkCheckBox(
+        # 1. Render root files group if any
+        if self.root_folder_node.files:
+            root_files_node = FolderNode(name="[Root Files]", rel_path=".")
+            root_files_node.files = self.root_folder_node.files
+            root_files_node.total_file_count = len(self.root_folder_node.files)
+            self._render_single_folder_node(
                 self.file_scroll_frame,
-                text=f"{item['rel_path']}  ({size_label})",
-                variable=var,
-                command=self._on_item_toggled,
-                font=ctk.CTkFont(size=11)
+                root_files_node,
+                level=0,
+                excluded_paths=excluded_paths
             )
-            chk.pack(fill="x", anchor="w", pady=2, padx=6)
+
+        # 2. Render subfolders recursively
+        for sub_name in sorted(self.root_folder_node.subfolders.keys()):
+            self._render_single_folder_node(
+                self.file_scroll_frame,
+                self.root_folder_node.subfolders[sub_name],
+                level=0,
+                excluded_paths=excluded_paths
+            )
+
+        # 3. Synchronize all folder checkboxes based on initial excluded_paths
+        for node in reversed(self.all_folder_nodes):
+            self._update_folder_var_from_children(node)
 
         total = len(self.scanned_candidates)
+        selected = sum(1 for v in self.checkbox_vars.values() if v.get())
         self.has_aggregated = False
         self.btn_create.configure(
             state="normal",
-            text=f"Create Aggregate ({total})",
+            text=f"Create Aggregate ({selected})",
             fg_color="#28a745",
             hover_color="#218838"
         )
-        self._update_selection_counter(total, total)
+        self._update_selection_counter(selected, total)
         self.lbl_status.configure(
-            text=f"Found {total} files (Recursive: {'Yes' if is_recursive else 'No'}). All checked.",
+            text=f"Found {total} files (Recursive: {'Yes' if self.var_recursive.get() else 'No'}).",
             text_color="gray80"
         )
-
-        # Show lightweight readiness summary (Zero preprocessing or file reads)
         self._show_ready_summary()
 
-    def _on_item_toggled(self):
-        """Fast instant toggle without recalculating tree maps or loading files."""
+    def _render_single_folder_node(
+        self,
+        parent_widget: Any,
+        node: FolderNode,
+        level: int = 0,
+        excluded_paths: Optional[Set[str]] = None
+    ):
+        if excluded_paths is None:
+            excluded_paths = set()
+
+        container = ctk.CTkFrame(parent_widget, fg_color="transparent")
+        container.pack(fill="x", anchor="w", pady=(2, 2))
+
+        # Folder Header Row
+        header_frame = ctk.CTkFrame(container, fg_color="transparent")
+        header_frame.pack(fill="x", anchor="w")
+
+        # Collapse / Expand Button
+        btn_toggle = ctk.CTkButton(
+            header_frame,
+            text="▼",
+            width=22,
+            height=22,
+            font=ctk.CTkFont(size=9, weight="bold"),
+            fg_color="gray30",
+            hover_color="gray40",
+            command=lambda n=node: self._toggle_folder_collapse(n)
+        )
+        btn_toggle.pack(side="left", padx=(0, 4))
+        node.btn_toggle = btn_toggle
+
+        # Folder Checkbox
+        folder_var = ctk.BooleanVar(value=True)
+        node.var = folder_var
+        chk_folder = ctk.CTkCheckBox(
+            header_frame,
+            text=f"📁 {node.name}/  ({node.total_file_count} files)",
+            variable=folder_var,
+            font=ctk.CTkFont(size=11, weight="bold"),
+            command=lambda n=node: self._on_folder_checkbox_toggled(n)
+        )
+        chk_folder.pack(side="left", fill="x", expand=True)
+        node.chk_folder = chk_folder
+
+        # Children Frame (contains files and subfolders)
+        children_frame = ctk.CTkFrame(container, fg_color="transparent")
+        children_frame.pack(fill="x", expand=True, padx=(18, 0), pady=(1, 2))
+        node.children_frame = children_frame
+        node.is_expanded = True
+        self.all_folder_nodes.append(node)
+
+        # 1. Render files directly inside this folder
+        for item in node.files:
+            full_path = item["full_path"]
+            is_checked = (full_path not in excluded_paths)
+            file_var = ctk.BooleanVar(value=is_checked)
+            self.checkbox_vars[full_path] = file_var
+
+            size_label = item.get("size_str") or format_size(item["size"])
+            file_chk = ctk.CTkCheckBox(
+                children_frame,
+                text=f"{item['name']}  ({size_label})",
+                variable=file_var,
+                command=lambda n=node: self._on_file_checkbox_toggled(n),
+                font=ctk.CTkFont(size=11)
+            )
+            file_chk.pack(fill="x", anchor="w", pady=1, padx=4)
+
+        # 2. Render subfolders recursively
+        for sub_name in sorted(node.subfolders.keys()):
+            child_node = node.subfolders[sub_name]
+            child_node.parent = node
+            self._render_single_folder_node(
+                children_frame,
+                child_node,
+                level=level + 1,
+                excluded_paths=excluded_paths
+            )
+
+    def _toggle_folder_collapse(self, node: FolderNode):
+        if node.is_expanded:
+            if node.children_frame:
+                node.children_frame.pack_forget()
+            node.is_expanded = False
+            if node.btn_toggle:
+                node.btn_toggle.configure(text="▶")
+        else:
+            if node.children_frame:
+                node.children_frame.pack(fill="x", expand=True, padx=(18, 0), pady=(1, 2))
+            node.is_expanded = True
+            if node.btn_toggle:
+                node.btn_toggle.configure(text="▼")
+
+    def collapse_all_folders(self):
+        """Collapses all folder tree nodes."""
+        for node in self.all_folder_nodes:
+            if node.is_expanded and node.children_frame:
+                node.children_frame.pack_forget()
+                node.is_expanded = False
+                if node.btn_toggle:
+                    node.btn_toggle.configure(text="▶")
+
+    def expand_all_folders(self):
+        """Expands all folder tree nodes."""
+        for node in self.all_folder_nodes:
+            if not node.is_expanded and node.children_frame:
+                node.children_frame.pack(fill="x", expand=True, padx=(18, 0), pady=(1, 2))
+                node.is_expanded = True
+                if node.btn_toggle:
+                    node.btn_toggle.configure(text="▼")
+
+    def _on_folder_checkbox_toggled(self, node: FolderNode):
+        """When a folder checkbox is checked or unchecked, recursively set all of that folder."""
+        new_val = node.var.get() if node.var else True
+
+        def _set_descendants(curr: FolderNode):
+            if curr.var:
+                curr.var.set(new_val)
+            for f in curr.files:
+                var = self.checkbox_vars.get(f["full_path"])
+                if var:
+                    var.set(new_val)
+            for sub in curr.subfolders.values():
+                _set_descendants(sub)
+
+        _set_descendants(node)
+        self._update_ancestors(node.parent)
+        self._update_counter_from_vars()
+
+    def _on_file_checkbox_toggled(self, parent_node: FolderNode):
+        """When an individual file checkbox is toggled, update parent and ancestors."""
+        self._update_ancestors(parent_node)
+        self._update_counter_from_vars()
+
+    def _update_folder_var_from_children(self, node: FolderNode):
+        all_checked = True
+        for f in node.files:
+            var = self.checkbox_vars.get(f["full_path"])
+            if not var or not var.get():
+                all_checked = False
+                break
+        if all_checked:
+            for sub in node.subfolders.values():
+                if sub.var and not sub.var.get():
+                    all_checked = False
+                    break
+        if node.var:
+            node.var.set(all_checked)
+
+    def _update_ancestors(self, node: Optional[FolderNode]):
+        curr = node
+        while curr:
+            self._update_folder_var_from_children(curr)
+            curr = curr.parent
+
+    def _update_counter_from_vars(self):
         selected_count = sum(1 for v in self.checkbox_vars.values() if v.get())
         total_count = len(self.scanned_candidates)
         self._update_selection_counter(selected_count, total_count)
@@ -320,11 +544,34 @@ class AggregateModal(ctk.CTkToplevel):
             self.lbl_preview_meta.configure(text=f"{selected_count} / {total_count} files selected")
 
     def _update_selection_counter(self, selected: int, total: int):
-        self.lbl_checklist_title.configure(text=f"Candidate Files ({selected}/{total} selected)")
+        self.lbl_checklist_title.configure(text=f"Files to Aggregate ({selected}/{total} selected)")
         if self.has_aggregated:
             self.btn_create.configure(text=f"🔄 Regenerate ({selected})")
         else:
             self.btn_create.configure(text=f"Create Aggregate ({selected})")
+
+    def select_all(self):
+        for var in self.checkbox_vars.values():
+            var.set(True)
+        for node in self.all_folder_nodes:
+            if node.var:
+                node.var.set(True)
+        self._update_counter_from_vars()
+
+    def deselect_all(self):
+        for var in self.checkbox_vars.values():
+            var.set(False)
+        for node in self.all_folder_nodes:
+            if node.var:
+                node.var.set(False)
+        self._update_counter_from_vars()
+
+    def invert_selection(self):
+        for var in self.checkbox_vars.values():
+            var.set(not var.get())
+        for node in reversed(self.all_folder_nodes):
+            self._update_folder_var_from_children(node)
+        self._update_counter_from_vars()
 
     def _copy_preview_content(self):
         """Copies the entire report directly from disk to the Windows clipboard without keeping strings in RAM."""
@@ -376,21 +623,6 @@ class AggregateModal(ctk.CTkToplevel):
         self.txt_preview.insert("1.0", text)
         self.txt_preview.configure(state="disabled")
 
-    def select_all(self):
-        for var in self.checkbox_vars.values():
-            var.set(True)
-        self._on_item_toggled()
-
-    def deselect_all(self):
-        for var in self.checkbox_vars.values():
-            var.set(False)
-        self._on_item_toggled()
-
-    def invert_selection(self):
-        for var in self.checkbox_vars.values():
-            var.set(not var.get())
-        self._on_item_toggled()
-
     def _execute_aggregation(self):
         # Capture any explicit file exclusions the user has made so far
         excluded_paths = {path for path, var in self.checkbox_vars.items() if not var.get()}
@@ -413,25 +645,7 @@ class AggregateModal(ctk.CTkToplevel):
         # If candidate files changed on disk, update the checklist efficiently
         if fresh_paths != current_paths:
             self.scanned_candidates = fresh_candidates
-            for w in self.file_scroll_frame.winfo_children():
-                w.destroy()
-            self.checkbox_vars.clear()
-
-            for item in self.scanned_candidates:
-                full_path = item["full_path"]
-                is_checked = (full_path not in excluded_paths)
-                var = ctk.BooleanVar(value=is_checked)
-                self.checkbox_vars[full_path] = var
-
-                size_label = item.get("size_str") or format_size(item["size"])
-                chk = ctk.CTkCheckBox(
-                    self.file_scroll_frame,
-                    text=f"{item['rel_path']}  ({size_label})",
-                    variable=var,
-                    command=self._on_item_toggled,
-                    font=ctk.CTkFont(size=11)
-                )
-                chk.pack(fill="x", anchor="w", pady=2, padx=6)
+            self._render_tree_view(excluded_paths=excluded_paths)
         else:
             self.scanned_candidates = fresh_candidates
 

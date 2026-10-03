@@ -2,6 +2,25 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.11] - 2026-10-04
+
+### Added & Enhanced
+- **Collapsible Hierarchical Folder Tree in Create Aggregate Modal**:
+  - Implemented `FolderNode` recursive tree structure in `src/ui/aggregate_modal.py` mapping nested directory structures.
+  - Replaced flat checklist with an interactive, nested folder tree featuring per-folder toggle buttons (`▼` / `▶`) and instantaneous collapse/expand via widget lifecycle caching (`pack_forget` / `pack`).
+  - Added header action buttons: `Collapse` (collapses all folder nodes) and `Expand` (expands all folder nodes) alongside existing batch selectors (`All`, `None`, `Invert`).
+  - Updated left pane header and counter to `"Files to Aggregate ({selected}/{total} selected)"`.
+- **Folder and File Checkbox Synchronization & Cascading Selection**:
+  - Added checkboxes next to every folder displaying folder name and subtree file count (e.g., `📁 src/ (12 files)`).
+  - Toggling any folder checkbox cascades recursively to select or unselect all descendant files and subfolders, whether the folder is currently collapsed or expanded.
+  - Enabled granular individual file selection ("break it open"): expanding any folder allows checking or unchecking specific files within that folder.
+  - Implemented bottom-up ancestor state synchronization (`_update_ancestors` / `_update_folder_var_from_children`): unchecking a single file reflects on its parent folder(s), while selecting all children automatically restores the checked state of parent folders.
+- **Selective Aggregation Engine Integration**:
+  - Maintained direct integration with `create_aggregate_file`: only user-selected files are compiled into the aggregate report, strictly excluding unselected folders or individual files.
+- **Verification Protocol**:
+  - Created `verify_milestone_v11.py` validating 8 comprehensive test steps: tree construction, single & global collapse/expand toggles, collapsed folder selection/deselection, expanded individual file selection ("break it open"), ancestor state propagation, report generation with exclusions, and widget cleanup.
+  - Recorded operational log to `results/v0.11/operational_log.txt`.
+
 ## [v0.10] - 2026-10-04
 
 ### Optimized & Enhanced

@@ -23,6 +23,10 @@ E:\DOCU\
 ├── verify_milestone_v05.py  # Automated verification runner (v0.05)
 ├── verify_milestone_v06.py  # Automated verification runner (v0.06)
 ├── verify_milestone_v07.py  # Automated verification runner (v0.07)
+├── verify_milestone_v08.py  # Automated verification runner (v0.08)
+├── verify_milestone_v09.py  # Automated verification runner (v0.09)
+├── verify_milestone_v10.py  # Automated verification runner (v0.10)
+├── verify_milestone_v11.py  # Automated verification runner (v0.11)
 ├── main.py                  # Application entry point
 ├── run.bat                  # One-click Windows batch launcher
 ├── package.json             # Workspace metadata and configuration
@@ -41,7 +45,15 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.06/
 │   │   └── operational_log.txt
-│   └── v0.07/
+│   ├── v0.07/
+│   │   └── operational_log.txt
+│   ├── v0.08/
+│   │   └── operational_log.txt
+│   ├── v0.09/
+│   │   └── operational_log.txt
+│   ├── v0.10/
+│   │   └── operational_log.txt
+│   └── v0.11/
 │       └── operational_log.txt
 └── src/
     ├── ui/
@@ -83,9 +95,14 @@ E:\DOCU\
   - **In-Dialog Folder Browser:** Displays the active folder and allows browsing/switching to a different target folder directly within the modal.
   - **Include Recursive Toggle:** Controls recursive scanning (checked by default). Changing the toggle automatically refreshes the candidate list.
   - **File Type Filter:** Radio selector for `All`, `JS`, `JSON`, and `Custom` extension filtering.
-  - **Left-Hand File Checklist:** Automatically populates all candidate files with individual checkboxes (all checked by default). Allows selective deselecting ("not this one, not this one") before final report creation.
-  - **Batch Selection Controls:** `All`, `None`, and `Invert` selection shortcuts.
-  - **Right-Hand Preview & Projected Tree Map:** Dynamically renders the projected hierarchical tree map and preview for clicked files.
+  - **Collapsible Hierarchical Folder Tree ("Files to Aggregate"):**
+    - Organizes candidate files into a hierarchical directory tree with folder expand/collapse toggle buttons (`▼` / `▶`).
+    - Every folder row includes a folder checkbox displaying the folder name and total file count (`📁 folder_name/ (N files)`).
+    - Unchecking or checking a folder checkbox automatically selects or unselects all descendant files and subfolders, whether the folder is collapsed or expanded.
+    - Expanding a folder ("break it open") exposes individual file checkboxes with file sizes, allowing granular selection and exclusion of specific files.
+    - Ancestor folder checkboxes dynamically synchronize based on child states (`_update_ancestors`), automatically reflecting partial or complete child selections.
+  - **Tree Action Controls:** `Collapse` (collapse all folders), `Expand` (expand all folders), `All` (select all), `None` (deselect all), and `Invert` selection shortcuts.
+  - **Right-Hand Inspection & Status Panel:** Displays instant readiness summary without expensive tree pre-computations, and displays the full compiled aggregate report upon generation.
   - **Status & Output Controls:** Direct "Create Aggregate" trigger with dynamic file count badge and one-click "Open Reports" button.
 
 ### `src/utils/aggregator.py`
@@ -118,6 +135,7 @@ The DOCU aggregation engine maintains zero in-memory caching and zero preloading
 
 ## Verification Protocol
 All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v11.py`: Validates collapsible folder tree, single & global collapse/expand toggles, collapsed folder selection/deselection, expanded individual file selection ("break it open"), ancestor state propagation, and selective aggregation execution (`results/v0.11/operational_log.txt`).
 - `verify_milestone_v10.py`: Validates zero preload on scans/initialization, instant selection actions, on-demand compilation, and minimal memory footprint (`results/v0.10/operational_log.txt`).
 - `verify_milestone_v09.py`: Validates exclusive `.js` filtering, rejecting `.mjs`, `.cjs`, `.jsx`, `.json`, etc. across collection engine and GUI modal (`results/v0.09/operational_log.txt`).
 - `verify_milestone_v08.py`: Validates 4-cycle real-time disk mutation and cache-free regeneration (`results/v0.08/operational_log.txt`).
