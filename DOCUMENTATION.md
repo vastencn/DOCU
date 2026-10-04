@@ -31,6 +31,7 @@ E:\DOCU\
 ├── verify_milestone_v13.py  # Automated verification runner (v0.13)
 ├── verify_milestone_v14.py  # Automated verification runner (v0.14)
 ├── verify_milestone_v15.py  # Automated verification runner (v0.15)
+├── verify_milestone_v16.py  # Automated verification runner (v0.16)
 ├── main.py                  # Application entry point (launches DocuApp root)
 ├── run.bat                  # One-click Windows batch launcher
 ├── package.json             # Workspace metadata and configuration
@@ -65,7 +66,9 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.14/
 │   │   └── operational_log.txt
-│   └── v0.15/
+│   ├── v0.15/
+│   │   └── operational_log.txt
+│   └── v0.16/
 │       └── operational_log.txt
 └── src/
     ├── ui/
@@ -90,7 +93,7 @@ E:\DOCU\
   - "Rescan" button for immediate disk synchronization.
   - Subfolder recursion toggle (`Include Recursive`).
   - File extension radio selector (`All`, `JS`, `JSON`, and `Custom` extensions).
-  - Dynamic filename search filter with 500ms trailing debounce rate-limiting.
+  - Dynamic filename search filter with comma-delimited multi-term support (e.g. `cam, cin`) and 500ms trailing debounce rate-limiting.
   - "Contains" file content search entry with manual "Find" activation and "Clear" button.
 - **Treeview Checklist Panel (`ttk.Treeview` + `CTkScrollbar`):**
   - Native, high-performance C-level Treeview styled for Dark mode (`#2b2b2b` background, `#1f6aa5` selection).
@@ -110,7 +113,7 @@ E:\DOCU\
 
 ### `src/utils/aggregator.py`
 - **`generate_tree_map()`**: Converts a list of relative file paths into a clean ASCII tree representation at the top of the aggregate report.
-- **`collect_files_for_aggregation()`**: Scans directories with support for recursive or top-level scanning (`recursive: bool`), filtering by extension ('JS' strictly matches only `.js` files, 'JSON', 'All', or user-defined custom extensions), filename matching (`search_query`), and 64KB chunk-based streaming content search (`contains_query`) with zero RAM accumulation.
+- **`collect_files_for_aggregation()`**: Scans directories with support for recursive or top-level scanning (`recursive: bool`), filtering by extension ('JS' strictly matches only `.js` files, 'JSON', 'All', or user-defined custom extensions), comma-delimited multi-term filename matching (`search_query`), and 64KB chunk-based streaming content search (`contains_query`) with zero RAM accumulation.
 - **`create_aggregate_file()`**: Compiles all target or pre-selected files (`selected_files: List[Dict]`) into a single unified report formatted with:
   - Header report metadata and recursion status.
   - Hierarchical tree map reflecting included files.
@@ -119,7 +122,7 @@ E:\DOCU\
   - Automatically saved to `E:\DOCU\Reports\`.
 
 ### `src/utils/file_scanner.py`
-- **`scan_directory()`**: Recursively or flatly scans directories, filtering out ignored folders (`.git`, `__pycache__`, `backups`, `results`, `Reports`).
+- **`scan_directory()`**: Recursively or flatly scans directories, filtering out ignored folders (`.git`, `__pycache__`, `backups`, `results`, `Reports`), with support for comma-delimited multi-term search tokens.
 - **`format_size()`**: Formats raw byte counts into human-readable strings (B, KB, MB).
 - **`read_file_preview()`**: Safely extracts lines of text and code files for instant UI display.
 
@@ -139,6 +142,7 @@ The DOCU aggregation engine maintains zero in-memory caching and zero preloading
 
 ## Verification Protocol
 All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v16.py`: Validates comma-delimited multi-term filename search (e.g. `"cam, cin"`), case-insensitivity, whitespace trimming, trailing comma tolerance, scanner parity, live GUI Treeview synchronization, combination with JS file type filtering, and selective report aggregation (`results/v0.16/operational_log.txt`).
 - `verify_milestone_v15.py`: Validates "Contains" content search, manual "Find" activation (zero auto-activation on typing), "Clear" button restoration, <Return> shortcut, combined filename + content search, and selective report aggregation (`results/v0.15/operational_log.txt`).
 - `verify_milestone_v14.py`: Validates single-window `DocuApp` consolidation, native `ttk.Treeview` 1,000+ file rendering without capping, 0-lag window resizing (<90ms/event), bidirectional cascading toggle logic, bulk controls, and selective aggregation (`results/v0.14/operational_log.txt`).
 - `verify_milestone_v13.py`: Validates `MAX_WIDGETS = 500` render expansion, displaying full checkbox sets up to 500 files, capping at 500 for > 500 files with dynamic overflow notices, search filtering, and clean destruction (`results/v0.13/operational_log.txt`).

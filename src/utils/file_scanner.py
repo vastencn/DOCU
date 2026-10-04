@@ -33,7 +33,7 @@ def scan_directory(
             if raw_ext != "*":
                 ext_clean = f".{raw_ext}"
 
-    query_lower = search_query.strip().lower()
+    search_tokens = [t.strip().lower() for t in search_query.split(",") if t.strip()] if search_query else []
 
     def _walk_entries(current_path: str):
         try:
@@ -72,8 +72,11 @@ def scan_directory(
             continue
 
         rel_path = os.path.relpath(entry.path, target_dir)
-        if query_lower and (query_lower not in entry.name.lower() and query_lower not in rel_path.lower()):
-            continue
+        if search_tokens:
+            name_lower = entry.name.lower()
+            rel_lower = rel_path.lower()
+            if not any(token in name_lower or token in rel_lower for token in search_tokens):
+                continue
 
         try:
             size = entry.stat().st_size

@@ -160,7 +160,7 @@ class DocuApp(ctk.CTk):
         lbl_search = ctk.CTkLabel(row2, text="Search:", font=ctk.CTkFont(size=12))
         lbl_search.pack(side="left", padx=(0, 6))
 
-        self.entry_search = ctk.CTkEntry(row2, placeholder_text="Filter filenames...", width=120)
+        self.entry_search = ctk.CTkEntry(row2, placeholder_text="e.g. cam, cin...", width=130)
         self.entry_search.pack(side="left", padx=(0, 10))
         self.entry_search.bind("<KeyRelease>", lambda e: self.schedule_refresh_file_list())
 
@@ -462,9 +462,15 @@ class DocuApp(ctk.CTk):
         if not self.scanned_candidates:
             self._update_selection_counter(0, 0)
             self._show_preview_text("[No files found for aggregation]")
+            search_val = self.entry_search.get().strip() if hasattr(self, "entry_search") else ""
             if getattr(self, "active_contains_query", ""):
                 self.lbl_status.configure(
                     text=f"No files containing '{self.active_contains_query}' found.",
+                    text_color="yellow"
+                )
+            elif search_val:
+                self.lbl_status.configure(
+                    text=f"No files matching '{search_val}' found.",
                     text_color="yellow"
                 )
             else:
@@ -559,9 +565,11 @@ class DocuApp(ctk.CTk):
             hover_color="#218838"
         )
         self._update_selection_counter(selected, total_scanned)
+        search_val = self.entry_search.get().strip() if hasattr(self, "entry_search") else ""
+        search_info = f" | Search: '{search_val}'" if search_val else ""
         contains_info = f" | Contains: '{self.active_contains_query}'" if getattr(self, "active_contains_query", "") else ""
         self.lbl_status.configure(
-            text=f"Found {total_scanned} files (Recursive: {'Yes' if self.var_recursive.get() else 'No'}{contains_info}).",
+            text=f"Found {total_scanned} files (Recursive: {'Yes' if self.var_recursive.get() else 'No'}{search_info}{contains_info}).",
             text_color="gray80"
         )
         self._show_ready_summary()

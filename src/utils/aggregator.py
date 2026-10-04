@@ -109,7 +109,7 @@ def collect_files_for_aggregation(
                             continue
             except OSError:
                 pass
-        entry_iter = _flat_entries(target_dir)
+    search_tokens = [t.strip().lower() for t in search_query.split(",") if t.strip()] if search_query else []
 
     for entry in entry_iter:
         ext = os.path.splitext(entry.name)[1].lower()
@@ -117,9 +117,10 @@ def collect_files_for_aggregation(
             continue
 
         rel_path = os.path.relpath(entry.path, target_dir)
-        if search_query:
-            query_lower = search_query.strip().lower()
-            if query_lower and (query_lower not in entry.name.lower() and query_lower not in rel_path.lower()):
+        if search_tokens:
+            name_lower = entry.name.lower()
+            rel_lower = rel_path.lower()
+            if not any(token in name_lower or token in rel_lower for token in search_tokens):
                 continue
 
         if contains_query:

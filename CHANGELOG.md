@@ -2,6 +2,21 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.16] - 2026-10-04
+
+### Added & Enhanced
+- **Comma-Delimited Multi-Term Filename Search**:
+  - Implemented comma-delimited multi-term search in the `Search:` filter field (`self.entry_search`) in `DocuApp`.
+  - Typing comma-separated terms (such as `"cam, cin"`) filters the Treeview list to display all files matching any of the specified tokens (logical OR matching).
+  - Robust parsing handles arbitrary whitespace padding (`" cam , cin "`), case-insensitivity (`"CAM, Cin"`), and trailing commas while typing (`"cam, "`).
+  - Updated `entry_search` placeholder text to `"e.g. cam, cin..."` to clarify multi-term capabilities.
+  - Enhanced live status messages to indicate active multi-term search filters.
+- **Scanner Engine Parity**:
+  - Updated `collect_files_for_aggregation()` in `src/utils/aggregator.py` and `scan_directory()` in `src/utils/file_scanner.py` to pre-tokenize comma-delimited queries and perform fast multi-token checks across file names and relative paths.
+- **Verification Protocol**:
+  - Created `verify_milestone_v16.py` validating `"cam, cin"` filtering across 11 files in root and subdirectories, case and whitespace tolerance, trailing comma handling, 3+ token searches, `scan_directory` parity, live GUI Treeview synchronization, combination with file type filters, and report generation.
+  - Operational log recorded to `results/v0.16/operational_log.txt`.
+
 ## [v0.15] - 2026-10-04
 
 ### Added & Enhanced
