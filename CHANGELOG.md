@@ -2,6 +2,17 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.17] - 2026-10-04
+
+### Changed & Configured
+- **Default Application Opening Folder**:
+  - Configured the default startup directory to `E:\FLOW-ER\packages\mindscape\raw_mindscape\js` in both `main.py` and `src/ui/app.py`.
+  - When opening the program via `run.bat` or `python main.py` without arguments, DOCU automatically opens and initializes the file tree view with the files in `E:\FLOW-ER\packages\mindscape\raw_mindscape\js`.
+  - Preserved CLI override capability (`python main.py <target_dir>`) and programmatic `DocuApp(target_dir=...)` overriding.
+- **Verification Protocol**:
+  - Created `verify_milestone_v17.py` validating default directory initialization in `main.py` and `DocuApp`, entry text synchronization, explicit override behavior, and complete sandbox aggregation.
+  - Operational log recorded to `results/v0.17/operational_log.txt`.
+
 ## [v0.16] - 2026-10-04
 
 ### Added & Enhanced

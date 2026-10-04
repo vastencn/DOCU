@@ -32,6 +32,7 @@ E:\DOCU\
 ├── verify_milestone_v14.py  # Automated verification runner (v0.14)
 ├── verify_milestone_v15.py  # Automated verification runner (v0.15)
 ├── verify_milestone_v16.py  # Automated verification runner (v0.16)
+├── verify_milestone_v17.py  # Automated verification runner (v0.17)
 ├── main.py                  # Application entry point (launches DocuApp root)
 ├── run.bat                  # One-click Windows batch launcher
 ├── package.json             # Workspace metadata and configuration
@@ -68,7 +69,9 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.15/
 │   │   └── operational_log.txt
-│   └── v0.16/
+│   ├── v0.16/
+│   │   └── operational_log.txt
+│   └── v0.17/
 │       └── operational_log.txt
 └── src/
     ├── ui/
@@ -84,10 +87,11 @@ E:\DOCU\
 
 ### `main.py`
 - Main execution entry point.
-- Bootstraps the CustomTkinter runtime, resolves initial working directory, and launches `DocuApp` as the primary root window.
+- Bootstraps the CustomTkinter runtime, resolves initial working directory (defaulting to `E:\FLOW-ER\packages\mindscape\raw_mindscape\js`), and launches `DocuApp` as the primary root window.
 
 ### `src/ui/app.py` (`DocuApp`)
 - Consolidated, high-performance desktop application window inheriting directly from `ctk.CTk`.
+- Initializes with `target_dir` defaulting to `E:\FLOW-ER\packages\mindscape\raw_mindscape\js`.
 - **Top Controls:**
   - Source folder path input and `filedialog.askdirectory()` browser.
   - "Rescan" button for immediate disk synchronization.
@@ -142,6 +146,7 @@ The DOCU aggregation engine maintains zero in-memory caching and zero preloading
 
 ## Verification Protocol
 All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v17.py`: Validates default application opening folder configuration (`E:\FLOW-ER\packages\mindscape\raw_mindscape\js`), entry box text synchronization, explicit override behavior, and complete sandbox aggregation (`results/v0.17/operational_log.txt`).
 - `verify_milestone_v16.py`: Validates comma-delimited multi-term filename search (e.g. `"cam, cin"`), case-insensitivity, whitespace trimming, trailing comma tolerance, scanner parity, live GUI Treeview synchronization, combination with JS file type filtering, and selective report aggregation (`results/v0.16/operational_log.txt`).
 - `verify_milestone_v15.py`: Validates "Contains" content search, manual "Find" activation (zero auto-activation on typing), "Clear" button restoration, <Return> shortcut, combined filename + content search, and selective report aggregation (`results/v0.15/operational_log.txt`).
 - `verify_milestone_v14.py`: Validates single-window `DocuApp` consolidation, native `ttk.Treeview` 1,000+ file rendering without capping, 0-lag window resizing (<90ms/event), bidirectional cascading toggle logic, bulk controls, and selective aggregation (`results/v0.14/operational_log.txt`).

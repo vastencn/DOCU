@@ -42,8 +42,9 @@ class DocuApp(ctk.CTk):
         ctk.set_appearance_mode("Dark")
         ctk.set_default_color_theme("blue")
 
-        chosen_dir = target_dir or initial_dir or r"E:\DOCU"
-        self.target_dir = os.path.abspath(chosen_dir) if os.path.exists(chosen_dir) else r"E:\DOCU"
+        DEFAULT_SOURCE_DIR = r"E:\FLOW-ER\packages\mindscape\raw_mindscape\js"
+        chosen_dir = target_dir or initial_dir or DEFAULT_SOURCE_DIR
+        self.target_dir = os.path.abspath(chosen_dir) if os.path.exists(chosen_dir) else os.path.normpath(chosen_dir)
         self.on_success_callback = on_success_callback
         self.output_dir = r"E:\DOCU\Reports"
 
