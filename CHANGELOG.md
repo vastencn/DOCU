@@ -2,6 +2,18 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.13] - 2026-10-04
+
+### Changed & Enhanced
+- **Expanded Active Checklist Render Limit to 500 Widgets**:
+  - Increased `MAX_WIDGETS` from 150 to 500 in both `src/ui/app.py` (`FileBrowserApp`) and `src/ui/aggregate_modal.py` (`AggregateModal`).
+  - Directories containing up to 500 files now display all files with individual checkboxes without artificial capping, allowing users to browse and select from larger file sets directly.
+  - Directories with more than 500 files dynamically display the first 500 items and append the warning banner indicating the remaining file count: `...and N more files. Use the search filter to narrow results.`.
+  - Updated selection counters and status displays in `AggregateModal` and `FileBrowserApp` to reflect the 500-item window threshold (`displayed_count = min(len(candidates), 500)`).
+- **Verification Protocol**:
+  - Created `verify_milestone_v13.py` validating full 300-file rendering without capping, 550-file capping at exactly 500 with overflow notices, search filtering, and clean destruction.
+  - Operational log saved to `results/v0.13/operational_log.txt`.
+
 ## [v0.12] - 2026-10-04
 
 ### Optimized & Enhanced

@@ -263,7 +263,7 @@ class FileBrowserApp(ctk.CTk):
         self.scan_files()
 
     def scan_files(self):
-        """Scans the configured directory and updates checklist widgets (capped at MAX_WIDGETS=150)."""
+        """Scans the configured directory and updates checklist widgets (capped at MAX_WIDGETS=500)."""
         self._last_render_time = time.time()
         path_input = self.entry_path.get().strip()
         if not path_input:
@@ -296,7 +296,7 @@ class FileBrowserApp(ctk.CTk):
             self.update_status(0, 0)
             return
 
-        MAX_WIDGETS = 150
+        MAX_WIDGETS = 500
         display_items = self.scanned_files[:MAX_WIDGETS]
 
         for item in display_items:

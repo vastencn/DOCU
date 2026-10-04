@@ -310,7 +310,7 @@ class AggregateModal(ctk.CTkToplevel):
     def refresh_file_list(self):
         """
         Scans target folder based on recursive toggle, file type, and optional search query.
-        Regenerates collapsible folder checklist with all files checked by default (capped at MAX_WIDGETS=150).
+        Regenerates collapsible folder checklist with all files checked by default (capped at MAX_WIDGETS=500).
         """
         self._last_render_time = time.time()
         path = self.entry_folder.get().strip()
@@ -368,7 +368,7 @@ class AggregateModal(ctk.CTkToplevel):
         return root
 
     def _render_tree_view(self, excluded_paths: Optional[Set[str]] = None):
-        """Renders the hierarchical collapsible folder tree into self.file_scroll_frame (capped at MAX_WIDGETS=150)."""
+        """Renders the hierarchical collapsible folder tree into self.file_scroll_frame (capped at MAX_WIDGETS=500)."""
         if excluded_paths is None:
             excluded_paths = set()
 
@@ -384,7 +384,7 @@ class AggregateModal(ctk.CTkToplevel):
             self._show_preview_text("[No files found for aggregation]")
             return
 
-        MAX_WIDGETS = 150
+        MAX_WIDGETS = 500
         display_candidates = self.scanned_candidates[:MAX_WIDGETS]
 
         self.root_folder_node = self._build_folder_tree(display_candidates)
@@ -605,10 +605,10 @@ class AggregateModal(ctk.CTkToplevel):
     def _update_counter_from_vars(self):
         selected_count = sum(1 for v in self.checkbox_vars.values() if v.get())
         total_count = len(self.scanned_candidates)
-        displayed_count = min(len(self.scanned_candidates), 150)
+        displayed_count = min(len(self.scanned_candidates), 500)
         self._update_selection_counter(selected_count, total_count, displayed_count)
         if not self.has_aggregated:
-            if total_count > 150:
+            if total_count > 500:
                 self.lbl_preview_meta.configure(text=f"{selected_count} / {displayed_count} shown ({total_count} total)")
             else:
                 self.lbl_preview_meta.configure(text=f"{selected_count} / {total_count} files selected")

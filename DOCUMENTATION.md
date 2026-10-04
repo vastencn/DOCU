@@ -28,6 +28,7 @@ E:\DOCU\
 ├── verify_milestone_v10.py  # Automated verification runner (v0.10)
 ├── verify_milestone_v11.py  # Automated verification runner (v0.11)
 ├── verify_milestone_v12.py  # Automated verification runner (v0.12)
+├── verify_milestone_v13.py  # Automated verification runner (v0.13)
 ├── main.py                  # Application entry point
 ├── run.bat                  # One-click Windows batch launcher
 ├── package.json             # Workspace metadata and configuration
@@ -56,7 +57,9 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.11/
 │   │   └── operational_log.txt
-│   └── v0.12/
+│   ├── v0.12/
+│   │   └── operational_log.txt
+│   └── v0.13/
 │       └── operational_log.txt
 └── src/
     ├── ui/
@@ -134,11 +137,12 @@ The DOCU aggregation engine maintains zero in-memory caching and zero preloading
 - **On-Demand Processing**: Files are opened and processed strictly when `Create Aggregate` or `🔄 Regenerate` is clicked.
 - **Direct Stream I/O**: `create_aggregate_file()` opens each file individually with context managers (`with open(...) as src:`), streams formatted lines into the output file, and closes each file immediately.
 - **Clean Disposal**: Transient strings, tree maps, and selection lists are explicitly deleted (`del ...`) followed by immediate `gc.collect()` invocations, keeping the application memory footprint minimal (~2.0 MB).
-- **High-Performance UI & Render Capping**: Candidate lists in both `FileBrowserApp` and `AggregateModal` cap active checkbox widgets to `MAX_WIDGETS = 150`, displaying a limit banner when directories exceed 150 files. This prevents canvas geometry recalculation overhead from overwhelming the Python GUI thread during continuous window `<Configure>` drag and resize events.
+- **High-Performance UI & Render Capping**: Candidate lists in both `FileBrowserApp` and `AggregateModal` cap active checkbox widgets to `MAX_WIDGETS = 500`, displaying a limit banner when directories exceed 500 files. This balances immediate multi-file visibility and selection with preventing canvas geometry recalculation overhead from overwhelming the Python GUI thread during continuous window `<Configure>` drag and resize events.
 - **2 Hz (500ms) Debounced Rate-Limiting**: All dynamic directory rescans and search filter operations are throttled to a maximum frequency of twice per second (500ms), eliminating GUI thread locking during rapid keystroke entry.
 
 ## Verification Protocol
 All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v13.py`: Validates `MAX_WIDGETS = 500` render expansion, displaying full checkbox sets up to 500 files, capping at 500 for > 500 files with dynamic overflow notices, search filtering, and clean destruction (`results/v0.13/operational_log.txt`).
 - `verify_milestone_v12.py`: Validates `MAX_WIDGETS = 150` render capping, limit notices, 2 Hz (500ms) debounced rate-limiting across rapid bursts, live search filtering in app and modal, and clean destruction (`results/v0.12/operational_log.txt`).
 - `verify_milestone_v11.py`: Validates collapsible folder tree, single & global collapse/expand toggles, collapsed folder selection/deselection, expanded individual file selection ("break it open"), ancestor state propagation, and selective aggregation execution (`results/v0.11/operational_log.txt`).
 - `verify_milestone_v10.py`: Validates zero preload on scans/initialization, instant selection actions, on-demand compilation, and minimal memory footprint (`results/v0.10/operational_log.txt`).
