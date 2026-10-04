@@ -29,7 +29,8 @@ E:\DOCU\
 ├── verify_milestone_v11.py  # Automated verification runner (v0.11)
 ├── verify_milestone_v12.py  # Automated verification runner (v0.12)
 ├── verify_milestone_v13.py  # Automated verification runner (v0.13)
-├── main.py                  # Application entry point
+├── verify_milestone_v14.py  # Automated verification runner (v0.14)
+├── main.py                  # Application entry point (launches DocuApp root)
 ├── run.bat                  # One-click Windows batch launcher
 ├── package.json             # Workspace metadata and configuration
 ├── backups/                 # Validated ZIP archives generated per milestone (ignored by git)
@@ -59,13 +60,14 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.12/
 │   │   └── operational_log.txt
-│   └── v0.13/
+│   ├── v0.13/
+│   │   └── operational_log.txt
+│   └── v0.14/
 │       └── operational_log.txt
 └── src/
     ├── ui/
     │   ├── __init__.py      # UI package initializer
-    │   ├── app.py           # CustomTkinter modern UI implementation (FileBrowserApp)
-    │   └── aggregate_modal.py # Full-featured aggregate modal dialog (interactive checklist & folder switcher)
+    │   └── app.py           # Consolidated root application window (DocuApp with ttk.Treeview)
     └── utils/
         ├── __init__.py      # Utilities package initializer
         ├── file_scanner.py  # File system scanner, metadata extractor, and file preview loader
@@ -76,40 +78,31 @@ E:\DOCU\
 
 ### `main.py`
 - Main execution entry point.
-- Bootstraps the CustomTkinter runtime, resolves initial working directory, and launches `FileBrowserApp`.
+- Bootstraps the CustomTkinter runtime, resolves initial working directory, and launches `DocuApp` as the primary root window.
 
-### `src/ui/app.py` (`FileBrowserApp`)
-- Encapsulates the desktop graphical interface using `customtkinter`.
-- **Header Panel:**
-  - Directory path input and `filedialog.askdirectory()` browser.
-  - "Create Aggregate" button directly adjacent to the folder path for fast report generation.
-  - File extension combo filter (`*.md`, `*.py`, `*.json`, `*.txt`, etc.).
-  - Filename search filter with live key-up event handling.
-  - Subfolder recursion toggle.
-  - Theme mode toggling (Dark / Light).
-- **Checklist Panel (`CTkScrollableFrame`):**
-  - Dynamically renders `CTkCheckBox` components for scanned files.
-  - Provides bulk selection helpers: `Select All`, `Deselect All`, `Invert Selection`.
-  - Integrates file size preview badges with direct preview hooks.
-- **Preview & Inspection Panel:**
-  - Text area (`CTkTextbox`) for inspecting code, documentation, and generated aggregate reports.
-- **Status Bar:**
-  - Real-time tally of selected files versus total scanned files.
-
-### `src/ui/aggregate_modal.py` (`AggregateModal`)
-- Comprehensive modal interface dedicated to preparing and generating aggregate reports:
-  - **In-Dialog Folder Browser:** Displays the active folder and allows browsing/switching to a different target folder directly within the modal.
-  - **Include Recursive Toggle:** Controls recursive scanning (checked by default). Changing the toggle automatically refreshes the candidate list.
-  - **File Type Filter:** Radio selector for `All`, `JS`, `JSON`, and `Custom` extension filtering.
-  - **Collapsible Hierarchical Folder Tree ("Files to Aggregate"):**
-    - Organizes candidate files into a hierarchical directory tree with folder expand/collapse toggle buttons (`▼` / `▶`).
-    - Every folder row includes a folder checkbox displaying the folder name and total file count (`📁 folder_name/ (N files)`).
-    - Unchecking or checking a folder checkbox automatically selects or unselects all descendant files and subfolders, whether the folder is collapsed or expanded.
-    - Expanding a folder ("break it open") exposes individual file checkboxes with file sizes, allowing granular selection and exclusion of specific files.
-    - Ancestor folder checkboxes dynamically synchronize based on child states (`_update_ancestors`), automatically reflecting partial or complete child selections.
-  - **Tree Action Controls:** `Collapse` (collapse all folders), `Expand` (expand all folders), `All` (select all), `None` (deselect all), and `Invert` selection shortcuts.
-  - **Right-Hand Inspection & Status Panel:** Displays instant readiness summary without expensive tree pre-computations, and displays the full compiled aggregate report upon generation.
-  - **Status & Output Controls:** Direct "Create Aggregate" trigger with dynamic file count badge and one-click "Open Reports" button.
+### `src/ui/app.py` (`DocuApp`)
+- Consolidated, high-performance desktop application window inheriting directly from `ctk.CTk`.
+- **Top Controls:**
+  - Source folder path input and `filedialog.askdirectory()` browser.
+  - "Rescan" button for immediate disk synchronization.
+  - Subfolder recursion toggle (`Include Recursive`).
+  - File extension radio selector (`All`, `JS`, `JSON`, and `Custom` extensions).
+  - Dynamic filename search filter with 500ms trailing debounce rate-limiting.
+- **Treeview Checklist Panel (`ttk.Treeview` + `CTkScrollbar`):**
+  - Native, high-performance C-level Treeview styled for Dark mode (`#2b2b2b` background, `#1f6aa5` selection).
+  - Simulates interactive checkboxes using Unicode characters (`☑` and `☐`), permanently eliminating Canvas redraw lag during window movement.
+  - Organizes candidate files into a hierarchical directory tree with folder expand/collapse support.
+  - Bidirectional cascading logic: clicking a folder toggles all descendant files and subfolders; clicking a file toggles its state and synchronizes ancestor folder check states.
+  - Bulk action controls: `Collapse`, `Expand`, `All`, `None`, and `Invert`.
+  - Double-click file preview hook.
+- **Right-Hand Preview & Inspection Panel:**
+  - Fast readiness summary and source code inspection.
+  - Displays full aggregate report output upon compilation with safe RAM preview capping (10,000 lines).
+  - "📋 Copy All" button to stream reports directly from disk to Windows clipboard.
+- **Footer Status Bar:**
+  - Real-time tally of selected files vs total candidates (`Files to Aggregate (X/Y selected)`).
+  - "Create Aggregate" / "🔄 Regenerate" dynamic action button.
+  - "📂 Open Reports" explorer shortcut.
 
 ### `src/utils/aggregator.py`
 - **`generate_tree_map()`**: Converts a list of relative file paths into a clean ASCII tree representation at the top of the aggregate report.
@@ -137,11 +130,12 @@ The DOCU aggregation engine maintains zero in-memory caching and zero preloading
 - **On-Demand Processing**: Files are opened and processed strictly when `Create Aggregate` or `🔄 Regenerate` is clicked.
 - **Direct Stream I/O**: `create_aggregate_file()` opens each file individually with context managers (`with open(...) as src:`), streams formatted lines into the output file, and closes each file immediately.
 - **Clean Disposal**: Transient strings, tree maps, and selection lists are explicitly deleted (`del ...`) followed by immediate `gc.collect()` invocations, keeping the application memory footprint minimal (~2.0 MB).
-- **High-Performance UI & Render Capping**: Candidate lists in both `FileBrowserApp` and `AggregateModal` cap active checkbox widgets to `MAX_WIDGETS = 500`, displaying a limit banner when directories exceed 500 files. This balances immediate multi-file visibility and selection with preventing canvas geometry recalculation overhead from overwhelming the Python GUI thread during continuous window `<Configure>` drag and resize events.
+- **Native High-Performance `ttk.Treeview` Engine**: The UI replaces heavy `CTkCheckBox` canvas assemblies with a single native OS / C-level `ttk.Treeview` widget. Checkboxes are simulated with Unicode characters (`☑` / `☐`). All artificial render capping (`MAX_WIDGETS`) is eliminated, allowing instantaneous rendering of 1,000+ files with zero window redraw lag or mouse-locking during `<Configure>` events.
 - **2 Hz (500ms) Debounced Rate-Limiting**: All dynamic directory rescans and search filter operations are throttled to a maximum frequency of twice per second (500ms), eliminating GUI thread locking during rapid keystroke entry.
 
 ## Verification Protocol
 All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v14.py`: Validates single-window `DocuApp` consolidation, native `ttk.Treeview` 1,000+ file rendering without capping, 0-lag window resizing (<90ms/event), bidirectional cascading toggle logic, bulk controls, and selective aggregation (`results/v0.14/operational_log.txt`).
 - `verify_milestone_v13.py`: Validates `MAX_WIDGETS = 500` render expansion, displaying full checkbox sets up to 500 files, capping at 500 for > 500 files with dynamic overflow notices, search filtering, and clean destruction (`results/v0.13/operational_log.txt`).
 - `verify_milestone_v12.py`: Validates `MAX_WIDGETS = 150` render capping, limit notices, 2 Hz (500ms) debounced rate-limiting across rapid bursts, live search filtering in app and modal, and clean destruction (`results/v0.12/operational_log.txt`).
 - `verify_milestone_v11.py`: Validates collapsible folder tree, single & global collapse/expand toggles, collapsed folder selection/deselection, expanded individual file selection ("break it open"), ancestor state propagation, and selective aggregation execution (`results/v0.11/operational_log.txt`).

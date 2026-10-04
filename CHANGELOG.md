@@ -2,6 +2,29 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.14] - 2026-10-04
+
+### Refactored & Enhanced
+- **UI Consolidation & Single-Window Architecture**:
+  - Eliminated the double-window redundancy where `FileBrowserApp` launched a secondary `AggregateModal`.
+  - Refactored `src/ui/app.py` to consolidate all browsing, filtering, inspecting, and aggregation functionality into `DocuApp`, which inherits directly from `ctk.CTk`.
+  - Updated `main.py` to launch `DocuApp` directly as the root application window.
+  - Deleted `src/ui/aggregate_modal.py` entirely, centralizing all interface logic in `src/ui/app.py`.
+- **High-Performance `ttk.Treeview` with Unicode Checkboxes (`☑` / `☐`)**:
+  - Completely removed `CTkScrollableFrame` and nested `CTkCheckBox` canvas objects, permanently resolving Canvas redraw lag and mouse locking during window dragging.
+  - Implemented native `ttk.Treeview` styled for Dark mode (`#2b2b2b` background, `#1f6aa5` active selection, Segoe UI 10pt) paired with `CTkScrollbar`.
+  - Removed artificial render capping (`MAX_WIDGETS = 500` / `150`) entirely: `ttk.Treeview` processes and renders 1,000+ files in under 200ms with zero stutter.
+  - Cleaned up `FolderNode` to serve as a fast, pure data structure with `tree_id`, stripping out all UI widget references.
+- **Bidirectional Cascading Selection & Tree Navigation**:
+  - Bound `<ButtonRelease-1>` on `ttk.Treeview` with intelligent indicator detection: clicking expand/collapse arrows toggles folders natively, while clicking row items swaps Unicode checkboxes (`☑` / `☐`).
+  - Implemented recursive downward cascading on folders to synchronize all descendant files and subfolders in `self.checkbox_vars`.
+  - Implemented upward cascading to synchronize ancestor folder check states based on child selections.
+  - Integrated `Collapse`, `Expand`, `All`, `None`, and `Invert` bulk action buttons.
+  - Enabled double-click file preview inspection in the right-hand code viewer.
+- **Verification Protocol**:
+  - Created `verify_milestone_v14.py` validating 1,050 files in sandbox, single-window root architecture, zero-capping tree rendering, 0-lag window resizing (<90ms per resize event), cascading toggle logic, bulk controls, and selective report aggregation.
+  - Operational proof logged to `results/v0.14/operational_log.txt`.
+
 ## [v0.13] - 2026-10-04
 
 ### Changed & Enhanced
