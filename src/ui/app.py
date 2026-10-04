@@ -54,6 +54,7 @@ class DocuApp(ctk.CTk):
         self.active_preview_path: str = ""
         self.has_aggregated: bool = False
         self.last_generated_report: Optional[str] = None
+        self.active_contains_query: str = ""
 
         # Rate limiting and render throttling (500ms debounce)
         self._last_render_time: float = 0.0
@@ -155,13 +156,45 @@ class DocuApp(ctk.CTk):
         self.entry_custom.pack(side="left", padx=(0, 12))
         self.entry_custom.bind("<Return>", lambda e: self.schedule_refresh_file_list(immediate=True))
 
-        # Search filter entry
+        # Search filter entry (filename search)
         lbl_search = ctk.CTkLabel(row2, text="Search:", font=ctk.CTkFont(size=12))
         lbl_search.pack(side="left", padx=(0, 6))
 
-        self.entry_search = ctk.CTkEntry(row2, placeholder_text="Filter filenames...", width=140)
-        self.entry_search.pack(side="left", padx=(0, 8))
+        self.entry_search = ctk.CTkEntry(row2, placeholder_text="Filter filenames...", width=120)
+        self.entry_search.pack(side="left", padx=(0, 10))
         self.entry_search.bind("<KeyRelease>", lambda e: self.schedule_refresh_file_list())
+
+        # Contains filter entry (file content search, manual activation via Find button or Return)
+        lbl_contains = ctk.CTkLabel(row2, text="Contains:", font=ctk.CTkFont(size=12))
+        lbl_contains.pack(side="left", padx=(0, 6))
+
+        self.entry_contains = ctk.CTkEntry(row2, placeholder_text="Search contents...", width=130)
+        self.entry_contains.pack(side="left", padx=(0, 6))
+        self.entry_contains.bind("<Return>", lambda e: self._on_contains_search())
+
+        self.btn_find_contains = ctk.CTkButton(
+            row2,
+            text="Find",
+            width=50,
+            height=28,
+            font=ctk.CTkFont(size=11, weight="bold"),
+            fg_color="#1f6aa5",
+            hover_color="#144870",
+            command=self._on_contains_search
+        )
+        self.btn_find_contains.pack(side="left", padx=(0, 4))
+
+        self.btn_clear_contains = ctk.CTkButton(
+            row2,
+            text="Clear",
+            width=50,
+            height=28,
+            font=ctk.CTkFont(size=11),
+            fg_color="gray35",
+            hover_color="gray45",
+            command=self._on_contains_clear
+        )
+        self.btn_clear_contains.pack(side="left")
 
         # 2. Main Body Split: Left = Treeview Checklist, Right = Preview & Inspection
         body_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -307,6 +340,21 @@ class DocuApp(ctk.CTk):
         else:
             self.lbl_status.configure(text=f"Folder not found: {path}", text_color="red")
 
+    def _on_contains_search(self):
+        """Activates content search across files in the current view."""
+        query = self.entry_contains.get().strip()
+        self.active_contains_query = query
+        if query:
+            self.lbl_status.configure(text=f"Searching file contents for '{query}'...", text_color="cyan")
+            self.update()
+        self.refresh_file_list()
+
+    def _on_contains_clear(self):
+        """Clears the content search field and resets back to listing all files."""
+        self.entry_contains.delete(0, "end")
+        self.active_contains_query = ""
+        self.refresh_file_list()
+
     def schedule_refresh_file_list(self, immediate: bool = False):
         """
         Throttles tree refreshes to at most twice per second (500ms debounce/throttle).
@@ -339,7 +387,7 @@ class DocuApp(ctk.CTk):
 
     def refresh_file_list(self):
         """
-        Scans source directory based on recursive toggle, file type, and optional search query.
+        Scans source directory based on recursive toggle, file type, search query, and content query.
         Regenerates high-performance ttk.Treeview with all matching files checked by default.
         """
         self._last_render_time = time.time()
@@ -356,13 +404,15 @@ class DocuApp(ctk.CTk):
         custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
         is_recursive = self.var_recursive.get()
         search_query = self.entry_search.get().strip() if hasattr(self, "entry_search") else ""
+        contains_query = getattr(self, "active_contains_query", "")
 
         self.scanned_candidates = collect_files_for_aggregation(
             target_dir=self.target_dir,
             file_type=sel_type,
             custom_ext=custom_ext,
             recursive=is_recursive,
-            search_query=search_query
+            search_query=search_query,
+            contains_query=contains_query
         )
 
         self._render_tree_view()
@@ -412,7 +462,13 @@ class DocuApp(ctk.CTk):
         if not self.scanned_candidates:
             self._update_selection_counter(0, 0)
             self._show_preview_text("[No files found for aggregation]")
-            self.lbl_status.configure(text="No matching files found.", text_color="gray70")
+            if getattr(self, "active_contains_query", ""):
+                self.lbl_status.configure(
+                    text=f"No files containing '{self.active_contains_query}' found.",
+                    text_color="yellow"
+                )
+            else:
+                self.lbl_status.configure(text="No matching files found.", text_color="gray70")
             return
 
         self.root_folder_node = self._build_folder_tree(self.scanned_candidates)
@@ -503,8 +559,9 @@ class DocuApp(ctk.CTk):
             hover_color="#218838"
         )
         self._update_selection_counter(selected, total_scanned)
+        contains_info = f" | Contains: '{self.active_contains_query}'" if getattr(self, "active_contains_query", "") else ""
         self.lbl_status.configure(
-            text=f"Found {total_scanned} files (Recursive: {'Yes' if self.var_recursive.get() else 'No'}).",
+            text=f"Found {total_scanned} files (Recursive: {'Yes' if self.var_recursive.get() else 'No'}{contains_info}).",
             text_color="gray80"
         )
         self._show_ready_summary()
@@ -735,12 +792,14 @@ class DocuApp(ctk.CTk):
         total = len(self.scanned_candidates)
         selected = sum(1 for v in self.checkbox_vars.values() if v.get())
         rec_str = "Enabled" if self.var_recursive.get() else "Disabled"
+        contains_str = f"'{self.active_contains_query}'" if getattr(self, "active_contains_query", "") else "None"
         text = (
             "DOCU AGGREGATE WORKSPACE READY\n"
             f"{'=' * 60}\n"
             f"Source Folder:      {self.target_dir}\n"
             f"Candidate Files:    {total} found ({selected} selected)\n"
             f"Filter Selection:   {self.type_var.get()}\n"
+            f"Content Filter:     {contains_str}\n"
             f"Recursive Scan:     {rec_str}\n"
             f"Destination Folder: {self.output_dir}\n"
             f"{'=' * 60}\n\n"
@@ -765,13 +824,15 @@ class DocuApp(ctk.CTk):
         custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
         is_recursive = self.var_recursive.get()
         search_query = self.entry_search.get().strip() if hasattr(self, "entry_search") else ""
+        contains_query = getattr(self, "active_contains_query", "")
 
         fresh_candidates = collect_files_for_aggregation(
             target_dir=self.target_dir,
             file_type=sel_type,
             custom_ext=custom_ext,
             recursive=is_recursive,
-            search_query=search_query
+            search_query=search_query,
+            contains_query=contains_query
         )
 
         fresh_paths = [f["full_path"] for f in fresh_candidates]
@@ -869,6 +930,7 @@ class DocuApp(ctk.CTk):
             self._pending_render_job = None
         self.checkbox_vars.clear()
         self.scanned_candidates.clear()
+        self.active_contains_query = ""
         try:
             self.txt_preview.delete("1.0", "end")
         except Exception:

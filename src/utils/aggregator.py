@@ -48,13 +48,15 @@ def collect_files_for_aggregation(
     file_type: str = "All",
     custom_ext: Optional[str] = None,
     recursive: bool = True,
-    search_query: str = ""
+    search_query: str = "",
+    contains_query: str = ""
 ) -> List[Dict[str, Any]]:
     """
     Scans target_dir and collects metadata for files matching the requested file_type.
     Supported file_types: 'JS' (strictly .js), 'JSON', 'All', or custom extension.
     If recursive is False, only immediate files in target_dir are collected.
-    Zero file content is loaded during this scan.
+    Supports filename search (search_query) and on-demand streaming content search (contains_query).
+    Zero file content is retained in memory after scanning.
     """
     if not os.path.exists(target_dir) or not os.path.isdir(target_dir):
         return []
@@ -119,6 +121,29 @@ def collect_files_for_aggregation(
             query_lower = search_query.strip().lower()
             if query_lower and (query_lower not in entry.name.lower() and query_lower not in rel_path.lower()):
                 continue
+
+        if contains_query:
+            c_query = contains_query.strip().lower()
+            if c_query:
+                overlap = len(c_query) - 1
+                prev_tail = ""
+                has_match = False
+                try:
+                    with open(entry.path, "r", encoding="utf-8", errors="replace") as f:
+                        while True:
+                            chunk = f.read(65536)
+                            if not chunk:
+                                break
+                            combined = prev_tail + chunk
+                            if c_query in combined.lower():
+                                has_match = True
+                                break
+                            prev_tail = combined[-overlap:] if overlap > 0 else ""
+                except (OSError, UnicodeDecodeError):
+                    has_match = False
+
+                if not has_match:
+                    continue
 
         try:
             size = entry.stat().st_size

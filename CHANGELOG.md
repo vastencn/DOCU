@@ -2,6 +2,23 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.15] - 2026-10-04
+
+### Added & Enhanced
+- **"Contains" File Content Search with Manual Trigger & Clear Controls**:
+  - Added `Contains:` search input (`self.entry_contains`) directly adjacent to the `Search:` filename filter in the top controls.
+  - Enforced manual activation: typing in `entry_contains` does NOT auto-activate content searches, preventing unintended disk I/O while typing.
+  - Added **"Find"** button (`btn_find_contains`) and `<Return>` key shortcut to explicitly execute the content search across all candidate files.
+  - Added **"Clear"** button (`btn_clear_contains`) to immediately clear the content search query and restore the full file list.
+- **High-Performance Streaming Content Matcher**:
+  - Enhanced `collect_files_for_aggregation()` in `src/utils/aggregator.py` to support `contains_query`.
+  - Implemented 64KB chunk-based streaming with substring overlap boundary tracking, searching files on-demand without loading entire files into memory.
+  - Terminates file reading on the first match, cleanly closing file handles immediately to maintain zero memory bloat.
+  - Seamlessly combines with existing filters (filename `Search:`, file `Types:`, and `Include Recursive`).
+- **Verification Protocol**:
+  - Created `verify_milestone_v15.py` testing non-activation on typing, 100% accuracy on content filtering, "Find" button activation, "Clear" button restoration, `<Return>` key triggering, combined filename + content search, and selective report aggregation.
+  - Operational log saved to `results/v0.15/operational_log.txt`.
+
 ## [v0.14] - 2026-10-04
 
 ### Refactored & Enhanced
