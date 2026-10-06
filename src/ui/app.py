@@ -448,13 +448,40 @@ class DocuApp(ctk.CTk):
         _calc_counts(root)
         return root
 
-    def _render_tree_view(self, excluded_paths: Optional[Set[str]] = None):
+    def _get_tree_folder_states(self) -> Dict[str, bool]:
+        """Returns a mapping of folder rel_path to its open/collapsed state (True=expanded, False=collapsed)."""
+        states: Dict[str, bool] = {}
+
+        def _traverse(item_id: str):
+            vals = self.tree.item(item_id, "values")
+            if vals and len(vals) >= 2 and vals[1] == "folder":
+                folder_key = str(vals[0])
+                states[folder_key] = bool(self.tree.item(item_id, "open"))
+            for ch in self.tree.get_children(item_id):
+                _traverse(ch)
+
+        for root_id in self.tree.get_children():
+            _traverse(root_id)
+
+        return states
+
+    def _render_tree_view(self, excluded_paths: Optional[Set[str]] = None, preserve_tree_state: bool = True):
         """
         Renders the hierarchical collapsible folder tree directly into ttk.Treeview.
         Render capping is completely removed; ttk.Treeview handles thousands of items instantly.
+        Preserves folder open/collapsed states and scroll position if preserve_tree_state is True.
         """
         if excluded_paths is None:
             excluded_paths = set()
+
+        folder_states: Dict[str, bool] = {}
+        saved_yview = None
+        if preserve_tree_state and self.tree.get_children():
+            folder_states = self._get_tree_folder_states()
+            try:
+                saved_yview = self.tree.yview()
+            except Exception:
+                saved_yview = None
 
         self.tree.delete(*self.tree.get_children())
         self.checkbox_vars.clear()
@@ -482,17 +509,19 @@ class DocuApp(ctk.CTk):
 
         # 1. Render root files group if any
         if self.root_folder_node.files:
+            is_root_open = folder_states.get(".", True)
             root_files_id = self.tree.insert(
                 "",
                 "end",
                 text=f"☑ 📁 [Root Files]/  ({len(self.root_folder_node.files)} files)",
                 values=(".", "folder"),
-                open=True
+                open=is_root_open
             )
             root_files_node = FolderNode(name="[Root Files]", rel_path=".")
             root_files_node.tree_id = root_files_id
             root_files_node.files = self.root_folder_node.files
             root_files_node.total_file_count = len(self.root_folder_node.files)
+            root_files_node.is_expanded = is_root_open
             self.all_folder_nodes.append(root_files_node)
 
             for item in self.root_folder_node.files:
@@ -511,14 +540,16 @@ class DocuApp(ctk.CTk):
         # 2. Render subfolders recursively
         def _insert_folder(parent_tree_id: str, node: FolderNode):
             self.all_folder_nodes.append(node)
+            is_folder_open = folder_states.get(node.rel_path, True)
             folder_id = self.tree.insert(
                 parent_tree_id,
                 "end",
                 text=f"☑ 📁 {node.name}/  ({node.total_file_count} files)",
                 values=(node.rel_path, "folder"),
-                open=True
+                open=is_folder_open
             )
             node.tree_id = folder_id
+            node.is_expanded = is_folder_open
 
             for item in node.files:
                 full_path = item["full_path"]
@@ -556,15 +587,29 @@ class DocuApp(ctk.CTk):
             for root_id in self.tree.get_children():
                 _sync_folders(root_id)
 
+        # 4. Restore scroll position if saved
+        if saved_yview and len(saved_yview) == 2:
+            try:
+                self.tree.yview_moveto(saved_yview[0])
+            except Exception:
+                pass
+
         total_scanned = len(self.scanned_candidates)
         selected = sum(1 for v in self.checkbox_vars.values() if v.get())
-        self.has_aggregated = False
-        self.btn_create.configure(
-            state="normal",
-            text=f"Create Aggregate ({selected})",
-            fg_color="#28a745",
-            hover_color="#218838"
-        )
+        if not self.has_aggregated:
+            self.btn_create.configure(
+                state="normal",
+                text=f"Create Aggregate ({selected})",
+                fg_color="#28a745",
+                hover_color="#218838"
+            )
+        else:
+            self.btn_create.configure(
+                state="normal",
+                text=f"🔄 Regenerate ({selected})",
+                fg_color="#1f6aa5",
+                hover_color="#144870"
+            )
         self._update_selection_counter(selected, total_scanned)
         search_val = self.entry_search.get().strip() if hasattr(self, "entry_search") else ""
         search_info = f" | Search: '{search_val}'" if search_val else ""
@@ -573,7 +618,8 @@ class DocuApp(ctk.CTk):
             text=f"Found {total_scanned} files (Recursive: {'Yes' if self.var_recursive.get() else 'No'}{search_info}{contains_info}).",
             text_color="gray80"
         )
-        self._show_ready_summary()
+        if not self.has_aggregated:
+            self._show_ready_summary()
 
     def _on_tree_click(self, event):
         """
@@ -844,13 +890,14 @@ class DocuApp(ctk.CTk):
             contains_query=contains_query
         )
 
-        fresh_paths = [f["full_path"] for f in fresh_candidates]
-        current_paths = list(self.checkbox_vars.keys())
+        fresh_path_set = {f["full_path"] for f in fresh_candidates}
+        current_path_set = set(self.checkbox_vars.keys())
 
-        if fresh_paths != current_paths:
+        if fresh_path_set != current_path_set:
             self.scanned_candidates = fresh_candidates
-            self._render_tree_view(excluded_paths=excluded_paths)
+            self._render_tree_view(excluded_paths=excluded_paths, preserve_tree_state=True)
         else:
+            # Candidate file set on disk is identical; update metadata without disturbing Treeview
             self.scanned_candidates = fresh_candidates
 
         selected_items = [

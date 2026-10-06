@@ -2,6 +2,19 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.18] - 2026-10-06
+
+### Fixed & Enhanced
+- **Tree State & Folder Collapse/Expand Preservation**:
+  - Eliminated unwanted full-tree expansion during report aggregation.
+  - Implemented `_get_tree_folder_states()` to capture the exact boolean open/collapsed state of all folder nodes (`rel_path -> bool`) and vertical scrollbar position (`self.tree.yview()`).
+  - Enhanced `_render_tree_view()` with `preserve_tree_state=True` to seamlessly restore each folder's expand/collapse state and scroll position across rescans and re-renders.
+  - Optimized `_execute_aggregation()` candidate comparison to use path sets (`fresh_path_set != current_path_set`), avoiding redundant tree clearing and re-rendering when the set of files on disk has not changed.
+  - Prevented report preview overwrites and button flickering during aggregation when existing reports are active.
+- **Verification Protocol**:
+  - Created `verify_milestone_v18.py` validating nested folder collapse/expand preservation before and after `_execute_aggregation()`, as well as state retention following disk file mutations.
+  - Operational log recorded to `results/v0.18/operational_log.txt`.
+
 ## [v0.17] - 2026-10-04
 
 ### Changed & Configured
