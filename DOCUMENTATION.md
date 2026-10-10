@@ -34,9 +34,11 @@ E:\DOCU\
 ├── verify_milestone_v16.py  # Automated verification runner (v0.16)
 ├── verify_milestone_v17.py  # Automated verification runner (v0.17)
 ├── verify_milestone_v18.py  # Automated verification runner (v0.18)
+├── verify_milestone_v19.py  # Automated verification runner (v0.19)
 ├── main.py                  # Application entry point (launches DocuApp root)
 ├── run.bat                  # One-click Windows batch launcher
 ├── package.json             # Workspace metadata and configuration
+├── templates/               # Saved folder & file selection templates (*.json)
 ├── backups/                 # Validated ZIP archives generated per milestone (ignored by git)
 ├── Reports/                 # Generated aggregate documentation text reports (ignored by git)
 ├── results/                 # Verification outputs and test logs (ignored by git)
@@ -74,7 +76,9 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.17/
 │   │   └── operational_log.txt
-│   └── v0.18/
+│   ├── v0.18/
+│   │   └── operational_log.txt
+│   └── v0.19/
 │       └── operational_log.txt
 └── src/
     ├── ui/
@@ -102,6 +106,12 @@ E:\DOCU\
   - File extension radio selector (`All`, `JS`, `JSON`, and `Custom` extensions).
   - Dynamic filename search filter with comma-delimited multi-term support (e.g. `cam, cin`) and 500ms trailing debounce rate-limiting.
   - "Contains" file content search entry with manual "Find" activation and "Clear" button.
+  - **Template Management Controls:**
+    - Template selection dropdown (`CTkOptionMenu`) listing all saved `.json` templates from `E:\DOCU\templates\`.
+    - "💾 Save Selection as Template..." button prompting for a template name and persisting the active target folder, filter settings, selected files/folders, and tree view states.
+    - "🔄" instant template dropdown rescan button.
+    - "📂 Open Templates Folder" button opening `E:\DOCU\templates\` in Windows Explorer for direct file-based removal.
+    - Automatic cross-folder loading: selecting a template automatically navigates to its root directory, rescans files, and applies all template checklist selections.
 - **Treeview Checklist Panel (`ttk.Treeview` + `CTkScrollbar`):**
   - Native, high-performance C-level Treeview styled for Dark mode (`#2b2b2b` background, `#1f6aa5` selection).
   - Simulates interactive checkboxes using Unicode characters (`☑` and `☐`), permanently eliminating Canvas redraw lag during window movement.
@@ -150,6 +160,7 @@ The DOCU aggregation engine maintains zero in-memory caching and zero preloading
 
 ## Verification Protocol
 All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v19.py`: Validates folder and file selection templates, JSON storage in `templates/`, automatic cross-folder navigation upon template selection, selective aggregation from template, and dynamic dropdown synchronization upon file deletion (`results/v0.19/operational_log.txt`).
 - `verify_milestone_v18.py`: Validates tree state preservation during report aggregation, verifying that collapsed folders remain collapsed, expanded folders remain open, and tree structure is retained across disk file mutations (`results/v0.18/operational_log.txt`).
 - `verify_milestone_v17.py`: Validates default application opening folder configuration (`E:\FLOW-ER\packages\mindscape\raw_mindscape\js`), entry box text synchronization, explicit override behavior, and complete sandbox aggregation (`results/v0.17/operational_log.txt`).
 - `verify_milestone_v16.py`: Validates comma-delimited multi-term filename search (e.g. `"cam, cin"`), case-insensitivity, whitespace trimming, trailing comma tolerance, scanner parity, live GUI Treeview synchronization, combination with JS file type filtering, and selective report aggregation (`results/v0.16/operational_log.txt`).

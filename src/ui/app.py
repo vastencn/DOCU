@@ -1,6 +1,7 @@
 import os
 import time
 import datetime
+import json
 import customtkinter as ctk
 from tkinter import ttk, filedialog
 from typing import Optional, Callable, List, Dict, Any, Set
@@ -34,7 +35,8 @@ class DocuApp(ctk.CTk):
         self,
         target_dir: Optional[str] = None,
         initial_dir: Optional[str] = None,
-        on_success_callback: Optional[Callable[[str], None]] = None
+        on_success_callback: Optional[Callable[[str], None]] = None,
+        templates_dir: Optional[str] = None
     ):
         super().__init__()
 
@@ -47,6 +49,8 @@ class DocuApp(ctk.CTk):
         self.target_dir = os.path.abspath(chosen_dir) if os.path.exists(chosen_dir) else os.path.normpath(chosen_dir)
         self.on_success_callback = on_success_callback
         self.output_dir = r"E:\DOCU\Reports"
+        self.templates_dir = os.path.abspath(templates_dir) if templates_dir else os.path.join(r"E:\DOCU", "templates")
+        os.makedirs(self.templates_dir, exist_ok=True)
 
         self.scanned_candidates: List[Dict[str, Any]] = []
         self.checkbox_vars: Dict[str, ctk.BooleanVar] = {}
@@ -81,6 +85,7 @@ class DocuApp(ctk.CTk):
         style.map("Treeview", background=[("selected", "#1f6aa5")])
 
         self._build_ui()
+        self._refresh_template_dropdown()
         self.refresh_file_list()
 
     def _build_ui(self):
@@ -196,6 +201,55 @@ class DocuApp(ctk.CTk):
             command=self._on_contains_clear
         )
         self.btn_clear_contains.pack(side="left")
+
+        # Row 3: Template Management (Drop-down, Refresh, Save Selection, Open Folder)
+        row3 = ctk.CTkFrame(top_frame, fg_color="transparent")
+        row3.pack(fill="x", padx=10, pady=(2, 6))
+
+        lbl_tpl = ctk.CTkLabel(row3, text="Template:", font=ctk.CTkFont(size=12, weight="bold"))
+        lbl_tpl.pack(side="left", padx=(0, 6))
+
+        self.combo_templates = ctk.CTkOptionMenu(
+            row3,
+            values=["No Templates Saved"],
+            width=220,
+            height=28,
+            command=self._on_template_selected
+        )
+        self.combo_templates.pack(side="left", padx=(0, 6))
+
+        self.btn_refresh_tpl = ctk.CTkButton(
+            row3,
+            text="🔄",
+            width=32,
+            height=28,
+            fg_color="gray30",
+            hover_color="gray40",
+            command=self._refresh_template_dropdown
+        )
+        self.btn_refresh_tpl.pack(side="left", padx=(0, 10))
+
+        self.btn_save_template = ctk.CTkButton(
+            row3,
+            text="💾 Save Selection as Template...",
+            height=28,
+            font=ctk.CTkFont(size=12, weight="bold"),
+            fg_color="#1f6aa5",
+            hover_color="#144870",
+            command=self._on_save_template_clicked
+        )
+        self.btn_save_template.pack(side="left", padx=(0, 8))
+
+        self.btn_open_templates = ctk.CTkButton(
+            row3,
+            text="📂 Open Templates Folder",
+            height=28,
+            font=ctk.CTkFont(size=11),
+            fg_color="gray30",
+            hover_color="gray40",
+            command=self._open_templates_dir
+        )
+        self.btn_open_templates.pack(side="left")
 
         # 2. Main Body Split: Left = Treeview Checklist, Right = Preview & Inspection
         body_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -355,6 +409,224 @@ class DocuApp(ctk.CTk):
         self.entry_contains.delete(0, "end")
         self.active_contains_query = ""
         self.refresh_file_list()
+
+    # =========================================================================
+    # Template Management Methods
+    # =========================================================================
+
+    def _get_available_templates(self) -> List[str]:
+        """Scans self.templates_dir for valid .json template files."""
+        if not hasattr(self, "templates_dir") or not os.path.exists(self.templates_dir):
+            return []
+        templates = []
+        try:
+            for entry in os.scandir(self.templates_dir):
+                if entry.is_file() and entry.name.lower().endswith(".json"):
+                    templates.append(os.path.splitext(entry.name)[0])
+        except Exception:
+            pass
+        templates.sort(key=str.lower)
+        return templates
+
+    def _refresh_template_dropdown(self, selected_name: Optional[str] = None):
+        """Refreshes the template dropdown menu from disk."""
+        if not hasattr(self, "combo_templates"):
+            return
+        tpl_list = self._get_available_templates()
+        if not tpl_list:
+            self.combo_templates.configure(values=["No Templates Saved"])
+            self.combo_templates.set("No Templates Saved")
+        else:
+            values = ["Select Template..."] + tpl_list
+            self.combo_templates.configure(values=values)
+            if selected_name and selected_name in tpl_list:
+                self.combo_templates.set(selected_name)
+            else:
+                self.combo_templates.set("Select Template...")
+
+    def _on_template_selected(self, choice: str):
+        """Handles selection of a template from the dropdown menu."""
+        if choice in ["Select Template...", "No Templates Saved"]:
+            return
+        self.load_template(choice)
+
+    def load_template(self, template_name: str) -> bool:
+        """
+        Loads a template by name: browses to the template's target folder,
+        restores filters, rescans files, and applies file and folder selections.
+        """
+        clean_name = template_name.strip()
+        if clean_name.lower().endswith(".json"):
+            clean_name = os.path.splitext(clean_name)[0]
+        file_path = os.path.join(self.templates_dir, f"{clean_name}.json")
+        if not os.path.exists(file_path):
+            self.lbl_status.configure(text=f"Template '{clean_name}' not found on disk.", text_color="red")
+            self._refresh_template_dropdown()
+            return False
+
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as e:
+            self.lbl_status.configure(text=f"Failed to read template '{clean_name}': {e}", text_color="red")
+            return False
+
+        target_dir = data.get("target_dir")
+        if not target_dir or not os.path.exists(target_dir):
+            self.lbl_status.configure(text=f"Template source directory not found: {target_dir}", text_color="red")
+            return False
+
+        # 1. Switch to template's source folder
+        self.target_dir = os.path.normpath(target_dir)
+        self.entry_folder.delete(0, "end")
+        self.entry_folder.insert(0, self.target_dir)
+
+        # 2. Restore filter parameters
+        if "recursive" in data:
+            self.var_recursive.set(bool(data["recursive"]))
+        if "file_type" in data:
+            self.type_var.set(data["file_type"])
+        if "custom_ext" in data:
+            self.entry_custom.delete(0, "end")
+            self.entry_custom.insert(0, data["custom_ext"] or "")
+        if "search_query" in data:
+            self.entry_search.delete(0, "end")
+            self.entry_search.insert(0, data["search_query"] or "")
+        if "contains_query" in data:
+            self.active_contains_query = data["contains_query"] or ""
+            self.entry_contains.delete(0, "end")
+            self.entry_contains.insert(0, self.active_contains_query)
+
+        # 3. Collect candidate files
+        sel_type = self.type_var.get()
+        custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
+        is_recursive = self.var_recursive.get()
+        search_query = self.entry_search.get().strip() if hasattr(self, "entry_search") else ""
+        contains_query = getattr(self, "active_contains_query", "")
+
+        self.scanned_candidates = collect_files_for_aggregation(
+            target_dir=self.target_dir,
+            file_type=sel_type,
+            custom_ext=custom_ext,
+            recursive=is_recursive,
+            search_query=search_query,
+            contains_query=contains_query
+        )
+
+        # 4. Map template selected files to excluded_paths
+        selected_rel_set = {r.replace("\\", "/").lower() for r in data.get("selected_rel_paths", [])}
+        selected_full_set = {os.path.normpath(p).lower() for p in data.get("selected_full_paths", [])}
+
+        excluded_paths = set()
+        for item in self.scanned_candidates:
+            item_rel = item["rel_path"].replace("\\", "/").lower()
+            item_full = os.path.normpath(item["full_path"]).lower()
+            if (item_rel not in selected_rel_set) and (item_full not in selected_full_set):
+                excluded_paths.add(item["full_path"])
+
+        # 5. Render tree view with excluded paths
+        self._render_tree_view(excluded_paths=excluded_paths, preserve_tree_state=False)
+
+        # 6. Apply saved folder open/closed states if stored in template
+        saved_folder_states = data.get("folder_states", {})
+        if saved_folder_states:
+            def _apply_folder_states(item_id: str):
+                vals = self.tree.item(item_id, "values")
+                if vals and len(vals) >= 2 and vals[1] == "folder":
+                    f_key = str(vals[0])
+                    if f_key in saved_folder_states:
+                        self.tree.item(item_id, open=bool(saved_folder_states[f_key]))
+                for ch in self.tree.get_children(item_id):
+                    _apply_folder_states(ch)
+
+            for root_id in self.tree.get_children():
+                _apply_folder_states(root_id)
+
+        # 7. Update counter, dropdown display, and status
+        selected_count = sum(1 for v in self.checkbox_vars.values() if v.get())
+        self._update_counter_from_vars()
+        self.combo_templates.set(clean_name)
+        self.lbl_status.configure(
+            text=f"Loaded template '{clean_name}': {selected_count} files selected in {self.target_dir}",
+            text_color="#4cd137"
+        )
+        return True
+
+    def save_selection_as_template(self, template_name: str) -> Optional[str]:
+        """
+        Saves currently selected files, folders, target folder, and filter state
+        into a named JSON file inside self.templates_dir.
+        """
+        clean_name = template_name.strip()
+        for ch in r'\/:*?"<>|':
+            clean_name = clean_name.replace(ch, "_")
+        clean_name = clean_name.strip(" ._")
+        if not clean_name:
+            self.lbl_status.configure(text="Invalid template name.", text_color="yellow")
+            return None
+
+        selected_items = [
+            it for it in self.scanned_candidates
+            if self.checkbox_vars.get(it["full_path"]) and self.checkbox_vars[it["full_path"]].get()
+        ]
+        if not selected_items:
+            self.lbl_status.configure(text="No files selected! Please check at least one file to save as a template.", text_color="yellow")
+            return None
+
+        os.makedirs(self.templates_dir, exist_ok=True)
+        file_path = os.path.join(self.templates_dir, f"{clean_name}.json")
+
+        tpl_data = {
+            "name": clean_name,
+            "target_dir": self.target_dir,
+            "created_at": datetime.datetime.now().isoformat(),
+            "file_type": self.type_var.get(),
+            "custom_ext": self.entry_custom.get().strip() if self.type_var.get() == "Custom" else "",
+            "recursive": self.var_recursive.get(),
+            "search_query": self.entry_search.get().strip() if hasattr(self, "entry_search") else "",
+            "contains_query": getattr(self, "active_contains_query", ""),
+            "selected_rel_paths": [it["rel_path"] for it in selected_items],
+            "selected_full_paths": [it["full_path"] for it in selected_items],
+            "folder_states": self._get_tree_folder_states(),
+            "total_files": len(selected_items)
+        }
+
+        with open(file_path, "w", encoding="utf-8") as f:
+            json.dump(tpl_data, f, indent=2)
+
+        self._refresh_template_dropdown(selected_name=clean_name)
+        self.lbl_status.configure(
+            text=f"Template '{clean_name}' saved ({len(selected_items)} files) to templates/{clean_name}.json",
+            text_color="#4cd137"
+        )
+        return file_path
+
+    def _on_save_template_clicked(self, name_override: Optional[str] = None):
+        """Prompts for template name and saves current selection."""
+        selected_items = [
+            it for it in self.scanned_candidates
+            if self.checkbox_vars.get(it["full_path"]) and self.checkbox_vars[it["full_path"]].get()
+        ]
+        if not selected_items:
+            self.lbl_status.configure(text="No files selected! Check files/folders to save as a template.", text_color="yellow")
+            return
+
+        if name_override is not None:
+            name = name_override
+        else:
+            dialog = ctk.CTkInputDialog(text="Enter a name for this template:", title="Save Selection as Template")
+            name = dialog.get_input()
+
+        if not name or not name.strip():
+            return
+
+        self.save_selection_as_template(name)
+
+    def _open_templates_dir(self):
+        """Opens the templates folder in Windows Explorer."""
+        os.makedirs(self.templates_dir, exist_ok=True)
+        if os.path.exists(self.templates_dir):
+            os.startfile(self.templates_dir)
 
     def schedule_refresh_file_list(self, immediate: bool = False):
         """

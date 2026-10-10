@@ -2,6 +2,22 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.19] - 2026-10-10
+
+### Added & Enhanced
+- **Folder & File Selection Templates**:
+  - Implemented full template persistence saving all selected folders, files, source directories, filter parameters, and folder collapse states to named `.json` files inside `E:\DOCU\templates\`.
+  - Added dedicated **Template Controls Bar** in top controls:
+    - **Template Dropdown** (`CTkOptionMenu`): Automatically lists all templates discovered in `templates/`.
+    - **Save Selection as Template** (`btn_save_template`): Prompts the user for a name, validates selections, and writes `<name>.json`.
+    - **Refresh Button** (`btn_refresh_tpl`): Instantly rescans `templates/` to reflect manual file additions or deletions.
+    - **Open Templates Folder Button** (`btn_open_templates`): Opens `E:\DOCU\templates\` in Windows Explorer with one click so templates can be removed simply by deleting files from the folder.
+  - **Automatic Cross-Folder Navigation**: Selecting any template from the dropdown automatically navigates to that template's source folder, rescans its files, restores the exact checklist selection, and applies the template's folder view state.
+  - **Scanner & Backup Exclusions**: Added `templates` to directory exclusions in `aggregator.py`, `file_scanner.py`, and `docu_backup.py`.
+- **Verification Protocol**:
+  - Created `verify_milestone_v19.py` validating template saving across multi-directory sandboxes, JSON format integrity, cross-directory automatic navigation and file selection, aggregation report generation from template, and dynamic dropdown synchronization upon file deletion.
+  - Operational log recorded to `results/v0.19/operational_log.txt`.
+
 ## [v0.18] - 2026-10-06
 
 ### Fixed & Enhanced

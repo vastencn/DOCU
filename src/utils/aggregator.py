@@ -61,7 +61,7 @@ def collect_files_for_aggregation(
     if not os.path.exists(target_dir) or not os.path.isdir(target_dir):
         return []
 
-    exclude_dirs = {".git", "__pycache__", "node_modules", ".idea", ".vscode", "backups", "results", "Reports"}
+    exclude_dirs = {".git", "__pycache__", "node_modules", ".idea", ".vscode", "backups", "results", "Reports", "templates"}
     
     file_type_upper = file_type.strip().upper()
     valid_exts = None
