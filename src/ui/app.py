@@ -60,6 +60,7 @@ class DocuApp(ctk.CTk):
         self.has_aggregated: bool = False
         self.last_generated_report: Optional[str] = None
         self.active_contains_query: str = ""
+        self._last_scan_context: Optional[tuple] = None
 
         # Rate limiting and render throttling (500ms debounce)
         self._last_render_time: float = 0.0
@@ -525,6 +526,14 @@ class DocuApp(ctk.CTk):
                 excluded_paths.add(item["full_path"])
 
         # 5. Render tree view with excluded paths
+        self._last_scan_context = (
+            os.path.normpath(self.target_dir).lower(),
+            sel_type,
+            custom_ext or "",
+            is_recursive,
+            search_query,
+            contains_query,
+        )
         self._render_tree_view(excluded_paths=excluded_paths, preserve_tree_state=False)
 
         # 6. Apply saved folder open/closed states if stored in template
@@ -688,7 +697,22 @@ class DocuApp(ctk.CTk):
             contains_query=contains_query
         )
 
-        self._render_tree_view()
+        current_context = (
+            os.path.normpath(self.target_dir).lower(),
+            sel_type,
+            custom_ext or "",
+            is_recursive,
+            search_query,
+            contains_query,
+        )
+        same_context = (self._last_scan_context == current_context)
+        preserved_selected = (
+            {path for path, var in self.checkbox_vars.items() if var.get()}
+            if same_context else None
+        )
+        self._last_scan_context = current_context
+
+        self._render_tree_view(preserve_tree_state=same_context, selected_paths=preserved_selected)
 
     def _build_folder_tree(self, candidates: List[Dict[str, Any]]) -> FolderNode:
         root = FolderNode(name="Root", rel_path="", is_root=True)
@@ -737,14 +761,26 @@ class DocuApp(ctk.CTk):
 
         return states
 
-    def _render_tree_view(self, excluded_paths: Optional[Set[str]] = None, preserve_tree_state: bool = True):
+    def _render_tree_view(
+        self,
+        excluded_paths: Optional[Set[str]] = None,
+        preserve_tree_state: bool = True,
+        selected_paths: Optional[Set[str]] = None
+    ):
         """
         Renders the hierarchical collapsible folder tree directly into ttk.Treeview.
         Render capping is completely removed; ttk.Treeview handles thousands of items instantly.
         Preserves folder open/collapsed states and scroll position if preserve_tree_state is True.
+        When selected_paths is provided (opt-in), only those paths are checked; newly created
+        or externally modified files are left unchecked instead of being auto-selected.
         """
         if excluded_paths is None:
             excluded_paths = set()
+
+        selected_norm_set: Optional[Set[str]] = (
+            {os.path.normpath(p).lower() for p in selected_paths}
+            if selected_paths is not None else None
+        )
 
         folder_states: Dict[str, bool] = {}
         saved_yview = None
@@ -798,7 +834,10 @@ class DocuApp(ctk.CTk):
 
             for item in self.root_folder_node.files:
                 full_path = item["full_path"]
-                is_checked = (full_path not in excluded_paths)
+                if selected_norm_set is not None:
+                    is_checked = (os.path.normpath(full_path).lower() in selected_norm_set)
+                else:
+                    is_checked = (full_path not in excluded_paths)
                 self.checkbox_vars[full_path] = ctk.BooleanVar(value=is_checked)
                 char = "☑" if is_checked else "☐"
                 size_label = item.get("size_str") or format_size(item["size"])
@@ -825,7 +864,10 @@ class DocuApp(ctk.CTk):
 
             for item in node.files:
                 full_path = item["full_path"]
-                is_checked = (full_path not in excluded_paths)
+                if selected_norm_set is not None:
+                    is_checked = (os.path.normpath(full_path).lower() in selected_norm_set)
+                else:
+                    is_checked = (full_path not in excluded_paths)
                 self.checkbox_vars[full_path] = ctk.BooleanVar(value=is_checked)
                 char = "☑" if is_checked else "☐"
                 size_label = item.get("size_str") or format_size(item["size"])
@@ -842,8 +884,8 @@ class DocuApp(ctk.CTk):
         for sub_name in sorted(self.root_folder_node.subfolders.keys()):
             _insert_folder("", self.root_folder_node.subfolders[sub_name])
 
-        # 3. Synchronize folder checkboxes if excluded_paths was provided
-        if excluded_paths:
+        # 3. Synchronize folder checkboxes if excluded_paths or selected_paths was provided
+        if excluded_paths or selected_norm_set is not None:
             def _sync_folders(item_id):
                 children = self.tree.get_children(item_id)
                 if not children:
@@ -1145,7 +1187,7 @@ class DocuApp(ctk.CTk):
 
     def _execute_aggregation(self):
         """Compiles selected files into a unified aggregate report with zero caching."""
-        excluded_paths = {path for path, var in self.checkbox_vars.items() if not var.get()}
+        selected_paths = {path for path, var in self.checkbox_vars.items() if var.get()}
 
         sel_type = self.type_var.get()
         custom_ext = self.entry_custom.get().strip() if sel_type == "Custom" else None
@@ -1167,7 +1209,7 @@ class DocuApp(ctk.CTk):
 
         if fresh_path_set != current_path_set:
             self.scanned_candidates = fresh_candidates
-            self._render_tree_view(excluded_paths=excluded_paths, preserve_tree_state=True)
+            self._render_tree_view(preserve_tree_state=True, selected_paths=selected_paths)
         else:
             # Candidate file set on disk is identical; update metadata without disturbing Treeview
             self.scanned_candidates = fresh_candidates

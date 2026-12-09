@@ -35,6 +35,7 @@ E:\DOCU\
 ├── verify_milestone_v17.py  # Automated verification runner (v0.17)
 ├── verify_milestone_v18.py  # Automated verification runner (v0.18)
 ├── verify_milestone_v19.py  # Automated verification runner (v0.19)
+├── verify_milestone_v20.py  # Automated verification runner (v0.20)
 ├── main.py                  # Application entry point (launches DocuApp root)
 ├── run.bat                  # One-click Windows batch launcher
 ├── package.json             # Workspace metadata and configuration
@@ -78,7 +79,9 @@ E:\DOCU\
 │   │   └── operational_log.txt
 │   ├── v0.18/
 │   │   └── operational_log.txt
-│   └── v0.19/
+│   ├── v0.19/
+│   │   └── operational_log.txt
+│   └── v0.20/
 │       └── operational_log.txt
 └── src/
     ├── ui/
@@ -117,6 +120,7 @@ E:\DOCU\
   - Simulates interactive checkboxes using Unicode characters (`☑` and `☐`), permanently eliminating Canvas redraw lag during window movement.
   - Organizes candidate files into a hierarchical directory tree with folder expand/collapse support.
   - Preserves exact folder open/collapsed states and vertical scroll position across rescans, filters, and report aggregations via `_get_tree_folder_states()` and path set comparisons, preventing unwanted full-tree expansion.
+  - Preserves user file selections via opt-in `selected_paths` and `_last_scan_context` tracking so externally created or edited files are never auto-selected on Rescan or Regenerate.
   - Bidirectional cascading logic: clicking a folder toggles all descendant files and subfolders; clicking a file toggles its state and synchronizes ancestor folder check states.
   - Bulk action controls: `Collapse`, `Expand`, `All`, `None`, and `Invert`.
   - Double-click file preview hook.
@@ -160,6 +164,7 @@ The DOCU aggregation engine maintains zero in-memory caching and zero preloading
 
 ## Verification Protocol
 All milestones are validated with automated verification scripts that log operational results:
+- `verify_milestone_v20.py`: Validates that externally created files, externally edited files on Rescan, and externally edited files newly matching an active `Contains:` filter are never auto-selected (`results/v0.20/operational_log.txt`).
 - `verify_milestone_v19.py`: Validates folder and file selection templates, JSON storage in `templates/`, automatic cross-folder navigation upon template selection, selective aggregation from template, and dynamic dropdown synchronization upon file deletion (`results/v0.19/operational_log.txt`).
 - `verify_milestone_v18.py`: Validates tree state preservation during report aggregation, verifying that collapsed folders remain collapsed, expanded folders remain open, and tree structure is retained across disk file mutations (`results/v0.18/operational_log.txt`).
 - `verify_milestone_v17.py`: Validates default application opening folder configuration (`E:\FLOW-ER\packages\mindscape\raw_mindscape\js`), entry box text synchronization, explicit override behavior, and complete sandbox aggregation (`results/v0.17/operational_log.txt`).

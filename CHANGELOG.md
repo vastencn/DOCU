@@ -2,6 +2,18 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.20] - 2026-12-09
+
+### Fixed
+- **Prevent Auto-Selection of Externally Created or Edited Files**:
+  - Fixed a bug where newly created or externally edited files were automatically checked (`☑`) during `Create Aggregate` / `🔄 Regenerate` and `🔄 Rescan` operations.
+  - Replaced opt-out `excluded_paths` preservation in `_execute_aggregation()` with opt-in `selected_paths` preservation so only files already selected by the user remain checked (`☑`), while newly created or externally modified/newly-matching files start unchecked (`☐`).
+  - Added scan context tracking (`self._last_scan_context`) in `refresh_file_list()` and `load_template()` so rescanning the same folder and filters preserves the user's current selection and folder collapse states instead of re-checking all files.
+  - Updated `_render_tree_view()` folder synchronization to run whenever `selected_paths` is provided, ensuring parent folder checkboxes (`☑` / `☐`) accurately reflect unchecked new files.
+- **Verification Protocol**:
+  - Created `verify_milestone_v20.py` validating that externally created files, externally edited files on Rescan, and externally edited files newly matching an active `Contains:` filter are never auto-selected.
+  - Operational log recorded to `results/v0.20/operational_log.txt`.
+
 ## [v0.19] - 2026-10-10
 
 ### Added & Enhanced
