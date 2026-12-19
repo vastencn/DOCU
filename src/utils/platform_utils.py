@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-LEGACY_WINDOWS_DEFAULT_DIR = r"E:\FLOW-ER\packages\mindscape\raw_mindscape\js"
+RAW_MINDSCAPE_REL = Path("FLOW-ER") / "packages" / "mindscape" / "raw_mindscape"
+LEGACY_WINDOWS_DEFAULT_DIR = r"E:\FLOW-ER\packages\mindscape\raw_mindscape"
 
 
 def get_project_root() -> str:
@@ -26,10 +27,10 @@ def get_templates_dir() -> str:
 
 def get_default_source_dir() -> str:
     """
-    Resolves a sensible default source directory across operating systems.
+    Resolves the default source directory across operating systems.
     Priority:
       1. DOCU_DEFAULT_DIR environment variable (if it exists)
-      2. Legacy Windows default directory (on Windows, if it exists)
+      2. FLOW-ER/packages/mindscape/raw_mindscape (sibling/workspace/home/Windows lookup)
       3. Current working directory (if accessible)
       4. DOCU project root directory
     """
@@ -37,8 +38,16 @@ def get_default_source_dir() -> str:
     if env_dir and os.path.isdir(env_dir):
         return os.path.abspath(env_dir)
 
-    if sys.platform == "win32" and os.path.isdir(LEGACY_WINDOWS_DEFAULT_DIR):
-        return os.path.abspath(LEGACY_WINDOWS_DEFAULT_DIR)
+    candidate_dirs = []
+    for parent in PROJECT_ROOT.parents[:3]:
+        candidate_dirs.append(parent / RAW_MINDSCAPE_REL)
+    candidate_dirs.append(Path.home() / "Desktop" / "projects" / RAW_MINDSCAPE_REL)
+    if sys.platform == "win32":
+        candidate_dirs.append(Path(LEGACY_WINDOWS_DEFAULT_DIR))
+
+    for candidate in candidate_dirs:
+        if candidate.is_dir():
+            return str(candidate.resolve())
 
     try:
         cwd = os.getcwd()
