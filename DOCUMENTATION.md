@@ -38,6 +38,7 @@ E:\DOCU\
 ├── verify_milestone_v20.py  # Automated verification runner (v0.20)
 ├── main.py                  # Application entry point (launches DocuApp root)
 ├── run.bat                  # One-click Windows batch launcher
+├── run.sh                   # Cross-platform Linux/macOS shell launcher
 ├── package.json             # Workspace metadata and configuration
 ├── templates/               # Saved folder & file selection templates (*.json)
 ├── backups/                 # Validated ZIP archives generated per milestone (ignored by git)
@@ -89,6 +90,7 @@ E:\DOCU\
     │   └── app.py           # Consolidated root application window (DocuApp with ttk.Treeview)
     └── utils/
         ├── __init__.py      # Utilities package initializer
+        ├── platform_utils.py # Cross-platform paths, file manager opener, fonts, clipboard & path normalization
         ├── file_scanner.py  # File system scanner, metadata extractor, and file preview loader
         └── aggregator.py    # Recursive aggregation engine with tree mapping, selective filtering & line numbering
 ```
@@ -97,11 +99,17 @@ E:\DOCU\
 
 ### `main.py`
 - Main execution entry point.
-- Bootstraps the CustomTkinter runtime, resolves initial working directory (defaulting to `E:\FLOW-ER\packages\mindscape\raw_mindscape\js`), and launches `DocuApp` as the primary root window.
+- Bootstraps the CustomTkinter runtime, resolves initial working directory via `get_default_source_dir()` (or CLI argument override), and launches `DocuApp` as the primary root window.
+
+### `src/utils/platform_utils.py`
+- Centralizes all OS-specific behavior so DOCU runs from a single codebase on Linux, Windows, and macOS:
+  - Dynamic resolution of project root, `Reports/`, `templates/`, and default source folder (`DOCU_DEFAULT_DIR` env var, legacy Windows path when present, or current directory).
+  - Cross-platform file manager launching (`os.startfile`, `xdg-open`/`gio`, `open`).
+  - Platform UI and monospace font defaults, `os.path.normcase` path normalization, and Linux clipboard persistence helpers.
 
 ### `src/ui/app.py` (`DocuApp`)
 - Consolidated, high-performance desktop application window inheriting directly from `ctk.CTk`.
-- Initializes with `target_dir` defaulting to `E:\FLOW-ER\packages\mindscape\raw_mindscape\js`.
+- Initializes with `target_dir` resolved dynamically via `get_default_source_dir()`, `output_dir` via `get_reports_dir()`, and `templates_dir` via `get_templates_dir()`.
 - **Top Controls:**
   - Source folder path input and `filedialog.askdirectory()` browser.
   - "Rescan" button for immediate disk synchronization.

@@ -11,6 +11,18 @@ from src.utils.aggregator import (
     generate_tree_map
 )
 from src.utils.file_scanner import read_file_preview, format_size
+from src.utils.platform_utils import (
+    copy_to_clipboard,
+    get_default_source_dir,
+    get_mono_font_family,
+    get_reports_dir,
+    get_templates_dir,
+    get_ui_font,
+    normalize_path_key,
+    normalize_rel_key,
+    normalize_rel_path,
+    open_in_file_manager,
+)
 
 class FolderNode:
     """Lightweight data structure mapping hierarchical folder/file structure to Treeview."""
@@ -36,7 +48,8 @@ class DocuApp(ctk.CTk):
         target_dir: Optional[str] = None,
         initial_dir: Optional[str] = None,
         on_success_callback: Optional[Callable[[str], None]] = None,
-        templates_dir: Optional[str] = None
+        templates_dir: Optional[str] = None,
+        output_dir: Optional[str] = None
     ):
         super().__init__()
 
@@ -44,12 +57,11 @@ class DocuApp(ctk.CTk):
         ctk.set_appearance_mode("Dark")
         ctk.set_default_color_theme("blue")
 
-        DEFAULT_SOURCE_DIR = r"E:\FLOW-ER\packages\mindscape\raw_mindscape\js"
-        chosen_dir = target_dir or initial_dir or DEFAULT_SOURCE_DIR
+        chosen_dir = target_dir or initial_dir or get_default_source_dir()
         self.target_dir = os.path.abspath(chosen_dir) if os.path.exists(chosen_dir) else os.path.normpath(chosen_dir)
         self.on_success_callback = on_success_callback
-        self.output_dir = r"E:\DOCU\Reports"
-        self.templates_dir = os.path.abspath(templates_dir) if templates_dir else os.path.join(r"E:\DOCU", "templates")
+        self.output_dir = os.path.abspath(output_dir) if output_dir else get_reports_dir()
+        self.templates_dir = os.path.abspath(templates_dir) if templates_dir else get_templates_dir()
         os.makedirs(self.templates_dir, exist_ok=True)
 
         self.scanned_candidates: List[Dict[str, Any]] = []
@@ -80,7 +92,7 @@ class DocuApp(ctk.CTk):
             foreground="white",
             fieldbackground="#2b2b2b",
             borderwidth=0,
-            font=("Segoe UI", 10),
+            font=get_ui_font(),
             rowheight=24
         )
         style.map("Treeview", background=[("selected", "#1f6aa5")])
@@ -332,7 +344,7 @@ class DocuApp(ctk.CTk):
         )
         self.lbl_preview_meta.pack(side="right")
 
-        self.txt_preview = ctk.CTkTextbox(right_box, font=ctk.CTkFont(family="Consolas", size=11), wrap="none")
+        self.txt_preview = ctk.CTkTextbox(right_box, font=ctk.CTkFont(family=get_mono_font_family(), size=11), wrap="none")
         self.txt_preview.pack(fill="both", expand=True, padx=10, pady=(4, 8))
         self.txt_preview.insert("1.0", "Checklist shows files that will be combined into the final report.\nUncheck files you want to exclude.")
         self.txt_preview.configure(state="disabled")
@@ -515,19 +527,19 @@ class DocuApp(ctk.CTk):
         )
 
         # 4. Map template selected files to excluded_paths
-        selected_rel_set = {r.replace("\\", "/").lower() for r in data.get("selected_rel_paths", [])}
-        selected_full_set = {os.path.normpath(p).lower() for p in data.get("selected_full_paths", [])}
+        selected_rel_set = {normalize_rel_key(r) for r in data.get("selected_rel_paths", [])}
+        selected_full_set = {normalize_path_key(p) for p in data.get("selected_full_paths", [])}
 
         excluded_paths = set()
         for item in self.scanned_candidates:
-            item_rel = item["rel_path"].replace("\\", "/").lower()
-            item_full = os.path.normpath(item["full_path"]).lower()
+            item_rel = normalize_rel_key(item["rel_path"])
+            item_full = normalize_path_key(item["full_path"])
             if (item_rel not in selected_rel_set) and (item_full not in selected_full_set):
                 excluded_paths.add(item["full_path"])
 
         # 5. Render tree view with excluded paths
         self._last_scan_context = (
-            os.path.normpath(self.target_dir).lower(),
+            normalize_path_key(self.target_dir),
             sel_type,
             custom_ext or "",
             is_recursive,
@@ -594,7 +606,7 @@ class DocuApp(ctk.CTk):
             "recursive": self.var_recursive.get(),
             "search_query": self.entry_search.get().strip() if hasattr(self, "entry_search") else "",
             "contains_query": getattr(self, "active_contains_query", ""),
-            "selected_rel_paths": [it["rel_path"] for it in selected_items],
+            "selected_rel_paths": [normalize_rel_path(it["rel_path"]) for it in selected_items],
             "selected_full_paths": [it["full_path"] for it in selected_items],
             "folder_states": self._get_tree_folder_states(),
             "total_files": len(selected_items)
@@ -632,10 +644,13 @@ class DocuApp(ctk.CTk):
         self.save_selection_as_template(name)
 
     def _open_templates_dir(self):
-        """Opens the templates folder in Windows Explorer."""
+        """Opens the templates folder in the native OS file manager."""
         os.makedirs(self.templates_dir, exist_ok=True)
         if os.path.exists(self.templates_dir):
-            os.startfile(self.templates_dir)
+            try:
+                open_in_file_manager(self.templates_dir)
+            except Exception as e:
+                self.lbl_status.configure(text=f"Could not open templates folder: {e}", text_color="red")
 
     def schedule_refresh_file_list(self, immediate: bool = False):
         """
@@ -698,7 +713,7 @@ class DocuApp(ctk.CTk):
         )
 
         current_context = (
-            os.path.normpath(self.target_dir).lower(),
+            normalize_path_key(self.target_dir),
             sel_type,
             custom_ext or "",
             is_recursive,
@@ -778,7 +793,7 @@ class DocuApp(ctk.CTk):
             excluded_paths = set()
 
         selected_norm_set: Optional[Set[str]] = (
-            {os.path.normpath(p).lower() for p in selected_paths}
+            {normalize_path_key(p) for p in selected_paths}
             if selected_paths is not None else None
         )
 
@@ -835,7 +850,7 @@ class DocuApp(ctk.CTk):
             for item in self.root_folder_node.files:
                 full_path = item["full_path"]
                 if selected_norm_set is not None:
-                    is_checked = (os.path.normpath(full_path).lower() in selected_norm_set)
+                    is_checked = (normalize_path_key(full_path) in selected_norm_set)
                 else:
                     is_checked = (full_path not in excluded_paths)
                 self.checkbox_vars[full_path] = ctk.BooleanVar(value=is_checked)
@@ -865,7 +880,7 @@ class DocuApp(ctk.CTk):
             for item in node.files:
                 full_path = item["full_path"]
                 if selected_norm_set is not None:
-                    is_checked = (os.path.normpath(full_path).lower() in selected_norm_set)
+                    is_checked = (normalize_path_key(full_path) in selected_norm_set)
                 else:
                     is_checked = (full_path not in excluded_paths)
                 self.checkbox_vars[full_path] = ctk.BooleanVar(value=is_checked)
@@ -1134,21 +1149,19 @@ class DocuApp(ctk.CTk):
             self.btn_create.configure(text=f"Create Aggregate ({selected})")
 
     def _copy_preview_content(self):
-        """Copies the entire report or preview directly to the Windows clipboard."""
+        """Copies the entire report or preview directly to the system clipboard."""
         try:
             if self.last_generated_report and os.path.isfile(self.last_generated_report):
                 with open(self.last_generated_report, "r", encoding="utf-8", errors="replace") as f:
                     full_text = f.read()
-                self.clipboard_clear()
-                self.clipboard_append(full_text)
+                copy_to_clipboard(self, full_text)
                 del full_text
                 import gc
                 gc.collect()
             else:
                 text_to_copy = self.txt_preview.get("1.0", "end-1c")
                 if text_to_copy:
-                    self.clipboard_clear()
-                    self.clipboard_append(text_to_copy)
+                    copy_to_clipboard(self, text_to_copy)
 
             original_text = self.btn_copy_preview.cget("text")
             self.btn_copy_preview.configure(text="✓ Copied!", fg_color="#27ae60")
@@ -1287,8 +1300,12 @@ class DocuApp(ctk.CTk):
             )
 
     def _open_reports_folder(self):
+        os.makedirs(self.output_dir, exist_ok=True)
         if os.path.exists(self.output_dir):
-            os.startfile(self.output_dir)
+            try:
+                open_in_file_manager(self.output_dir)
+            except Exception as e:
+                self.lbl_status.configure(text=f"Could not open reports folder: {e}", text_color="red")
 
     def destroy(self):
         """Clean disposal of jobs, references, and caches on window close."""

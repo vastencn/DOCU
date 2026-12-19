@@ -2,6 +2,21 @@
 
 All notable changes and milestones for the DOCU project will be documented in this file.
 
+## [v0.21] - 2026-12-20
+
+### Added & Changed
+- **Cross-Platform (OS-Agnostic) Support for Linux, Windows, and macOS**:
+  - Added `src/utils/platform_utils.py` centralizing OS-specific resolution for project root, `Reports/`, `templates/`, default source directory (`DOCU_DEFAULT_DIR` env var -> legacy Windows default when present -> current working directory / project root), native file manager opening (`os.startfile` on Windows, `xdg-open`/`gio` on Linux, `open` on macOS), platform UI/monospace fonts, OS-aware path case normalization (`os.path.normcase`), and Linux clipboard persistence (`wl-copy`/`xclip`/`xsel` fallback alongside Tk clipboard).
+  - Removed hardcoded `E:\DOCU` and `E:\FLOW-ER\...` paths from `main.py`, `src/ui/app.py`, `src/utils/aggregator.py`, and `docu_backup.py`.
+  - Normalized newly saved template `selected_rel_paths` to POSIX forward slashes (`/`) for cross-OS portability.
+  - Added executable `run.sh` launcher for Linux/macOS alongside existing `run.bat` for Windows.
+  - Added `.venv` and `venv` to excluded scan and backup directories (`file_scanner.py`, `aggregator.py`, `docu_backup.py`), and included `.sh`/`.toml` in backup extensions.
+  - Removed tracked `__pycache__/*.pyc` binaries from Git index.
+
+### Fixed
+- **Non-Recursive Aggregation (`recursive=False`)**:
+  - Fixed a bug in `collect_files_for_aggregation()` (`src/utils/aggregator.py`) where `entry_iter` was not assigned to `_flat_entries(target_dir)` when `recursive=False`.
+
 ## [v0.20] - 2026-12-09
 
 ### Fixed

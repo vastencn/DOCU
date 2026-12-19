@@ -23,7 +23,7 @@ def scan_directory(
         return []
 
     results = []
-    exclude_dirs = {".git", "__pycache__", "node_modules", ".idea", ".vscode", "backups", "results", "Reports", "templates"}
+    exclude_dirs = {".git", "__pycache__", "node_modules", ".idea", ".vscode", ".venv", "venv", "backups", "results", "Reports", "templates"}
     
     ext_clean = ""
     if extension_filter and "*." in extension_filter:

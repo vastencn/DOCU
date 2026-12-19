@@ -4,10 +4,10 @@ import datetime
 import sys
 
 # Configuration
-SOURCE_DIR = r"E:\DOCU"
+SOURCE_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKUP_DIR = os.path.join(SOURCE_DIR, "backups")
-EXCLUDE_DIRS = {"node_modules", "backups", "results", "Reports", ".git", ".idea", "dist", "build", "__pycache__", "templates"}
-ALLOWED_EXTS = {".js", ".json", ".md", ".rs", ".html", ".css", ".ts", ".txt", ".ps1", ".py", ".glsl", ".bat"}
+EXCLUDE_DIRS = {"node_modules", "backups", "results", "Reports", ".git", ".idea", ".venv", "venv", "dist", "build", "__pycache__", "templates"}
+ALLOWED_EXTS = {".js", ".json", ".md", ".rs", ".html", ".css", ".ts", ".txt", ".ps1", ".py", ".glsl", ".bat", ".sh", ".toml"}
 MAX_PREFLIGHT_SIZE_MB = 50
 
 def get_source_files():

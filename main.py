@@ -5,10 +5,10 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from src.ui.app import DocuApp
+from src.utils.platform_utils import get_default_source_dir
 
 def main():
-    default_dir = r"E:\FLOW-ER\packages\mindscape\raw_mindscape\js"
-    initial_dir = default_dir
+    initial_dir = get_default_source_dir()
     if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]):
         initial_dir = sys.argv[1]
         

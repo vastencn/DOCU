@@ -54,17 +54,20 @@ E:\DOCU\
 ## Installation & Setup
 
 ### Prerequisites
-- Python 3.9+ (Python 3.11 recommended)
+- Python 3.9+ (Python 3.11+ recommended)
 - Git
+- **Linux (Debian/Ubuntu):** Install Tkinter system support (`sudo apt install python3-tk`)
 
 ### Installation
 Clone or navigate to the repository directory:
 ```bash
-cd E:\DOCU
+cd DOCU
 ```
 
-Install dependencies:
+Create a virtual environment (recommended on Linux) and install dependencies:
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -73,14 +76,15 @@ pip install -r requirements.txt
 ## Usage
 
 ### Launch the Desktop Application
-- **Double-Click:** Simply double-click `run.bat` in File Explorer.
+- **Windows:** Double-click `run.bat` in File Explorer.
+- **Linux / macOS:** Run `./run.sh` (automatically uses `.venv` if present).
 - **Terminal:**
 ```bash
-python main.py
+python3 main.py
 ```
-Or optionally pass a folder path directly:
+Or optionally pass a folder path directly (or set `DOCU_DEFAULT_DIR`):
 ```bash
-python main.py "E:\DOCU"
+python3 main.py "/path/to/project"
 ```
 
 ### Generating an Aggregate Report

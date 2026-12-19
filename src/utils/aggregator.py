@@ -42,6 +42,7 @@ def generate_tree_map(root_dir: str, rel_paths: List[str]) -> str:
     return "\n".join(lines) + "\n"
 
 from src.utils.file_scanner import format_size
+from src.utils.platform_utils import get_reports_dir
 
 def collect_files_for_aggregation(
     target_dir: str,
@@ -61,7 +62,7 @@ def collect_files_for_aggregation(
     if not os.path.exists(target_dir) or not os.path.isdir(target_dir):
         return []
 
-    exclude_dirs = {".git", "__pycache__", "node_modules", ".idea", ".vscode", "backups", "results", "Reports", "templates"}
+    exclude_dirs = {".git", "__pycache__", "node_modules", ".idea", ".vscode", ".venv", "venv", "backups", "results", "Reports", "templates"}
     
     file_type_upper = file_type.strip().upper()
     valid_exts = None
@@ -109,6 +110,8 @@ def collect_files_for_aggregation(
                             continue
             except OSError:
                 pass
+        entry_iter = _flat_entries(target_dir)
+
     search_tokens = [t.strip().lower() for t in search_query.split(",") if t.strip()] if search_query else []
 
     for entry in entry_iter:
@@ -167,7 +170,7 @@ def create_aggregate_file(
     target_dir: str,
     file_type: str = "All",
     custom_ext: Optional[str] = None,
-    output_dir: str = r"E:\DOCU\Reports",
+    output_dir: Optional[str] = None,
     selected_files: Optional[List[Dict[str, Any]]] = None,
     recursive: bool = True
 ) -> Dict[str, Any]:
@@ -176,6 +179,7 @@ def create_aggregate_file(
     aggregates them into a single structured text file in output_dir.
     """
     target_dir = os.path.abspath(target_dir)
+    output_dir = os.path.abspath(output_dir) if output_dir else get_reports_dir()
     os.makedirs(output_dir, exist_ok=True)
 
     if selected_files is not None:
